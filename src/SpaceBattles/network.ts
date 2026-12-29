@@ -1,0 +1,109 @@
+import {
+  BasicRateLimiter,
+  CloudflareError,
+  CookieStorageInterceptor,
+  PaperbackInterceptor,
+  type Request,
+  type Response,
+} from "@paperback/types";
+
+import { DOMAIN } from "./models";
+
+export const rateLimiter = new BasicRateLimiter("rateLimiter", {
+  numberOfRequests: 2,
+  bufferInterval: 1,
+  ignoreImages: true,
+});
+
+export const cookieStorage = new CookieStorageInterceptor({ storage: "stateManager" });
+
+class HeaderInterceptor extends PaperbackInterceptor {
+  override async interceptRequest(request: Request): Promise<Request> {
+    return {
+      ...request,
+      headers: {
+        ...request.headers,
+        referer: `${DOMAIN}/`,
+        // Has to match the browser that solved the Cloudflare check
+        "user-agent": await Application.getDefaultUserAgent(),
+      },
+    };
+  }
+
+  override async interceptResponse(
+    _request: Request,
+    _response: Response,
+    data: ArrayBuffer,
+  ): Promise<ArrayBuffer> {
+    return data;
+  }
+}
+
+export const headerInterceptor = new HeaderInterceptor("headers");
+
+export class HttpError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function makeRequest(request: Request): Promise<string> {
+  const [response, buffer] = await Application.scheduleRequest(request);
+  const body = Application.arrayBufferToUTF8String(buffer);
+
+  const isChallenge =
+    response.headers["cf-mitigated"] === "challenge" ||
+    ((response.status === 403 || response.status === 503) &&
+      /cf-chl|challenge-platform|<title>Just a moment/i.test(body));
+  if (isChallenge) {
+    throw new CloudflareError({
+      url: `${DOMAIN}/`,
+      method: "GET",
+      headers: { "user-agent": await Application.getDefaultUserAgent() },
+    });
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    throw new HttpError(
+      response.status,
+      "SpaceBattles didn't allow this page. It may need an account: log in from this extension's settings.",
+    );
+  }
+  if (response.status === 429) {
+    throw new HttpError(429, "SpaceBattles is limiting requests. Wait a minute and try again.");
+  }
+  if (response.status < 200 || response.status >= 300) {
+    throw new HttpError(
+      response.status,
+      `Request to ${request.url} failed with status ${response.status}`,
+    );
+  }
+
+  return body;
+}
+
+// One reader page holds about ten chapters, so keeping the last few pages saves most of the
+// requests when reading on or downloading a story.
+const PAGE_LIFETIME = 5 * 60 * 1000;
+const MAX_PAGES = 4;
+const pages = new Map<string, { time: number; body: Promise<string> }>();
+
+export function getCachedPage(url: string): Promise<string> {
+  const cached = pages.get(url);
+  if (cached && Date.now() - cached.time < PAGE_LIFETIME) return cached.body;
+
+  const body = makeRequest({ url, method: "GET" });
+  body.catch(() => pages.delete(url));
+
+  pages.delete(url);
+  pages.set(url, { time: Date.now(), body });
+  for (const key of pages.keys()) {
+    if (pages.size <= MAX_PAGES) break;
+    pages.delete(key);
+  }
+
+  return body;
+}

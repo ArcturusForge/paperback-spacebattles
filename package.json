@@ -1,0 +1,19 @@
+{
+  "name": "SpaceBattles for Paperback",
+  "private": true,
+  "description": "Read SpaceBattles stories and quests in Paperback 0.9.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "tsc": "tsc",
+    "bundle": "paperback-cli bundle",
+    "serve": "paperback-cli serve",
+    "logcat": "paperback-cli logcat"
+  },
+  "devDependencies": {
+    "@paperback/toolchain": "^1.0.0-alpha.95",
+    "@paperback/types": "^1.0.0-alpha.95",
+    "cheerio": "^1.2.0",
+    "typescript": "^7.0.2"
+  }
+}
