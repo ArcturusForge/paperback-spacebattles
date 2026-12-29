@@ -59,6 +59,13 @@ const splitTags = (tags: string | undefined): string[] =>
     .map((tag) => tag.trim())
     .filter((tag) => tag.length > 0);
 
+// A category other than the main story is its own title, such as "1234-c4" for the sidestories of
+// thread 1234. Paperback can't group chapters, but it can link titles to each other.
+const parseMangaId = (mangaId: string): { threadId: string; categoryId?: string } => {
+  const [threadId = mangaId, categoryId] = mangaId.split("-c");
+  return { threadId, categoryId };
+};
+
 const formEncode = (fields: [string, string][]): string =>
   fields.map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`).join("&");
 
@@ -210,26 +217,51 @@ export class SpaceBattlesExtension implements ExtensionImpl<typeof pbconfig> {
   }
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
-    const shareUrl = `${DOMAIN}/threads/${mangaId}/`;
+    const { threadId, categoryId } = parseMangaId(mangaId);
+    const shareUrl = `${DOMAIN}/threads/${threadId}/`;
     const body = await makeRequest({ url: shareUrl, method: "GET" });
+    const info = parseMangaDetails(body);
+    const { categories } = parseCategories(body);
+    const current = categories.find(({ id }) => id === categoryId);
 
-    return { mangaId, mangaInfo: { ...parseMangaDetails(body), shareUrl } };
+    const views = categories
+      .filter(({ id }) => id !== (categoryId ?? MAIN_CATEGORY))
+      .sort((a, b) => Number(a.id) - Number(b.id))
+      .map(({ id, name }) => ({
+        id: id === MAIN_CATEGORY ? threadId : `${threadId}-c${id}`,
+        title: id === MAIN_CATEGORY ? "Main Story" : name,
+        imageUrl: info.thumbnailUrl,
+      }));
+
+    return {
+      mangaId,
+      mangaInfo: {
+        ...info,
+        primaryTitle: current ? `${info.primaryTitle} (${current.name})` : info.primaryTitle,
+        shareUrl,
+        extras:
+          views.length > 0
+            ? [{ type: "relation", id: "views", title: "Also in this thread", items: views }]
+            : undefined,
+      },
+    };
   }
 
   async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
+    const { threadId, categoryId = MAIN_CATEGORY } = parseMangaId(sourceManga.mangaId);
     const { categories, firstPostId } = parseCategories(
-      await makeRequest({ url: `${DOMAIN}/threads/${sourceManga.mangaId}/`, method: "GET" }),
+      await makeRequest({ url: `${DOMAIN}/threads/${threadId}/`, method: "GET" }),
     );
 
-    const extras = getExtraCategories();
+    const extras = categoryId === MAIN_CATEGORY ? getExtraCategories() : [];
     const wanted = categories
-      .filter(({ id, name }) => id === MAIN_CATEGORY || extras.includes(name.toLowerCase()))
+      .filter(({ id, name }) => id === categoryId || extras.includes(name.toLowerCase()))
       .sort((a, b) => Number(a.id) - Number(b.id));
 
     const chapters: Chapter[] = [];
     const seen = new Set<string>();
     for (const category of wanted) {
-      const isMain = category.id === MAIN_CATEGORY;
+      const isMain = category.id === categoryId;
       const threadmarks = await this.getThreadmarks(category.url);
 
       threadmarks.forEach(({ postId, title, publishDate }, index) => {
@@ -255,6 +287,7 @@ export class SpaceBattlesExtension implements ExtensionImpl<typeof pbconfig> {
 
     // Older threads and one-shots may have no threadmarks
     if (chapters.length === 0) {
+      if (categoryId !== MAIN_CATEGORY) throw new Error("This thread no longer has this category");
       if (!firstPostId) throw new Error("No threadmarks or posts found in this thread");
       chapters.push({
         chapterId: firstPostId,
@@ -282,7 +315,7 @@ export class SpaceBattlesExtension implements ExtensionImpl<typeof pbconfig> {
       for (const number of [page, page + 1, page - 1]) {
         if (number < 1) continue;
         urls.push(
-          `${DOMAIN}/threads/${mangaId}/reader/page-${number}?threadmark_category=${additionalInfo["category"] ?? MAIN_CATEGORY}`,
+          `${DOMAIN}/threads/${parseMangaId(mangaId).threadId}/reader/page-${number}?threadmark_category=${additionalInfo["category"] ?? MAIN_CATEGORY}`,
         );
       }
     }

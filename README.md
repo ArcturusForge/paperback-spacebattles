@@ -2,7 +2,7 @@
 
 A Paperback 0.9 extension for reading stories and quests from [SpaceBattles](https://forums.spacebattles.com). It is unofficial and not connected to SpaceBattles or Paperback.
 
-- Threadmarks become chapters. Sidestories are listed after the main story, and other categories can be turned on in the settings.
+- Threadmarks become chapters. Sidestories, apocrypha and other categories open from a story's page as separate titles, or can be merged into the chapter list in the settings.
 - Only the story post is shown, without replies, signatures or forum controls.
 - Browse by latest chapter or watchers, and filter by tag or word count.
 - Search by title, or paste a thread link to open it.

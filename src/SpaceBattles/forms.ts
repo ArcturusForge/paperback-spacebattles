@@ -17,7 +17,7 @@ import { DOMAIN, EXTRA_CATEGORIES, type SearchMetadata } from "./models";
 import { cookieStorage } from "./network";
 
 export function getExtraCategories(): string[] {
-  return (Application.getState("extraCategories") as string[] | undefined) ?? ["sidestory"];
+  return (Application.getState("extraCategories") as string[] | undefined) ?? [];
 }
 
 export function setExtraCategories(value: string[]): void {
@@ -74,11 +74,11 @@ export class SettingsForm extends Form {
           id: "reading",
           header: "Reading",
           footer:
-            "Extra chapters are listed after the main story. Refresh a title to apply a change.",
+            "Sidestories and other extras open from a story's page, under “Also in this thread”. Pick any here to also list them after the main story. Refresh a title to apply a change.",
         },
         [
           SelectRow("extraCategories", {
-            title: "Extra Chapters",
+            title: "Merge Into Chapter List",
             layout: "list",
             value: getExtraCategories(),
             items: EXTRA_CATEGORIES,
