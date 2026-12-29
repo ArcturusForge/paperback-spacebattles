@@ -1,0 +1,36 @@
+{
+  "buildTime": "2026-12-29T23:29:32.664Z",
+  "builtWith": {
+    "toolchain": "1.0.0-alpha.95",
+    "types": "1.0.0-alpha.95"
+  },
+  "repository": {
+    "name": "SpaceBattles for Paperback",
+    "description": "Read SpaceBattles stories and quests in Paperback 0.9."
+  },
+  "sources": [
+    {
+      "name": "SpaceBattles",
+      "description": "Extension that pulls stories and quests from forums.spacebattles.com.",
+      "version": "1.0.0-alpha.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "SAFE",
+      "capabilities": [
+        1,
+        16,
+        4,
+        64,
+        32
+      ],
+      "badges": [],
+      "developers": [
+        {
+          "name": "ArcturusForge",
+          "github": "https://github.com/ArcturusForge"
+        }
+      ],
+      "id": "SpaceBattles"
+    }
+  ]
+}
