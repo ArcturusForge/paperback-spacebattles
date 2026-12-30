@@ -20,6 +20,7 @@ const getInputStyle = (id: string, oldSwitch: string): string =>
 
 export const getVoteStyle = (): string => getInputStyle("voteStyle", "showVotes");
 export const getReaderPostStyle = (): string => getInputStyle("readerPostStyle", "showReaderPosts");
+export const getLabelRatings = (): boolean => getToggle("labelRatings");
 export const getShowSpoilers = (): boolean => getToggle("showSpoilers");
 
 export function getRatings(): string[] {
@@ -33,7 +34,8 @@ export class SettingsForm extends Form {
         {
           id: "browsing",
           header: "Browsing",
-          footer: "Which stories are listed. A search can choose its own ratings.",
+          footer:
+            "Which stories are listed. A search can choose its own ratings. If Paperback hides the covers of NSFW stories in lists, turn off the rating labels to show them.",
         },
         [
           SelectRow("ratings", {
@@ -48,6 +50,7 @@ export class SettingsForm extends Form {
               this.reloadForm();
             }),
           }),
+          this.toggle("labelRatings", "Label Ratings in Lists", "A story's own page is always labeled"),
         ],
       ),
       Section(
