@@ -54,22 +54,32 @@ export async function makeRequest(request: Request): Promise<string> {
   const [response, buffer] = await Application.scheduleRequest(request);
   const body = Application.arrayBufferToUTF8String(buffer);
 
+  // Cloudflare also adds a "challenge-platform" script to normal pages, so that isn't a sign of one
   const isChallenge =
-    response.headers["cf-mitigated"] === "challenge" ||
+    Object.entries(response.headers).some(
+      ([name, value]) => name.toLowerCase() === "cf-mitigated" && value === "challenge",
+    ) ||
     ((response.status === 403 || response.status === 503) &&
-      /cf-chl|challenge-platform|<title>Just a moment/i.test(body));
+      /_cf_chl_opt|<title>Just a moment/i.test(body));
   if (isChallenge) {
     throw new CloudflareError({
-      url: `${DOMAIN}/`,
+      // The check can apply to a single page, so open the one that was blocked
+      url: request.method === "GET" ? request.url : `${DOMAIN}/search/?type=post`,
       method: "GET",
       headers: { "user-agent": await Application.getDefaultUserAgent() },
     });
   }
 
   if (response.status === 401 || response.status === 403) {
+    const reason = body
+      .match(/<div class="blockMessage[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1]
+      ?.replace(/<[^>]*>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 200);
     throw new HttpError(
       response.status,
-      "SpaceBattles didn't allow this page. It may need an account: log in from this extension's settings.",
+      `SpaceBattles didn't allow this page${reason ? ` ("${reason}")` : ""}. It may need an account: log in from this extension's settings.`,
     );
   }
   if (response.status === 429) {
