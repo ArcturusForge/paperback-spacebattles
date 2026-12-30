@@ -147,6 +147,7 @@ export class SpaceBattlesExtension implements ExtensionImpl<typeof pbconfig> {
   ): Promise<PagedResults<SearchResultItem>> {
     const title = query.title.trim();
     const filters = query.metadata ?? {};
+    const author = filters.author?.trim() ?? "";
     const isQuests = filters.section === "quests";
 
     // A pasted link opens that thread
@@ -176,6 +177,7 @@ export class SpaceBattlesExtension implements ExtensionImpl<typeof pbconfig> {
         ["order", order],
       ];
       if (!isQuests) fields.push(["c[nodes][]", STORIES_NODE], ["c[child_nodes]", "1"]);
+      if (author) fields.push(["c[users]", author]);
       if (filters.tags?.trim()) fields.push(["c[tags]", splitTags(filters.tags).join(", ")]);
       fields.push(["_xfToken", token]);
       request = {
@@ -195,6 +197,7 @@ export class SpaceBattlesExtension implements ExtensionImpl<typeof pbconfig> {
           tag,
         ]),
       ];
+      if (author) fields.push(["starter", author]);
       const minWords = filters.minWords?.replace(/\D/g, "");
       const maxWords = filters.maxWords?.replace(/\D/g, "");
       if (minWords) fields.push(["min_word_count", minWords]);
@@ -205,7 +208,15 @@ export class SpaceBattlesExtension implements ExtensionImpl<typeof pbconfig> {
       };
     }
 
-    const { items, nextUrl } = parseThreadList(await makeRequest(request));
+    const { items: found, nextUrl } = parseThreadList(await makeRequest(request));
+
+    // The site ignores the author when it doesn't know the name, and lists everything instead
+    const items = found.filter(
+      (item) => !author || !item.author || item.author.toLowerCase() === author.toLowerCase(),
+    );
+    if (found.length > 0 && items.length === 0) {
+      throw new Error(`No author named "${author}" found. It has to be their exact SpaceBattles name.`);
+    }
 
     return {
       // The site search covers every forum when it isn't limited to stories
@@ -239,10 +250,19 @@ export class SpaceBattlesExtension implements ExtensionImpl<typeof pbconfig> {
         ...info,
         primaryTitle: current ? `${info.primaryTitle} (${current.name})` : info.primaryTitle,
         shareUrl,
-        extras:
-          views.length > 0
-            ? [{ type: "relation", id: "views", title: "Also in this thread", items: views }]
-            : undefined,
+        extras: [
+          ...(views.length > 0
+            ? [
+                {
+                  type: "relation" as const,
+                  id: "views",
+                  title: "Also in this thread",
+                  items: views,
+                },
+              ]
+            : []),
+          ...(info.extras ?? []),
+        ],
       },
     };
   }

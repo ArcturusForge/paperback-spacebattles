@@ -101,6 +101,7 @@ export type PageMetadata = { url: string };
 
 export interface SearchMetadata extends JSONObject {
   section?: string;
+  author?: string;
   tags?: string;
   excludedTags?: string;
   minWords?: string;
@@ -112,6 +113,7 @@ export type ParsedThread = {
   title: string;
   imageUrl: string;
   subtitle?: string;
+  author?: string;
 };
 
 export type ParsedCategory = { id: string; name: string; url: string };

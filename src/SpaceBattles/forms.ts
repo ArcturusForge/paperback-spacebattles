@@ -136,9 +136,11 @@ export class SearchForm extends AdvancedSearchForm {
           id: "filters",
           header: "Filters",
           footer:
-            "Separate tags with commas. When you also type a title, only Browse and Tags apply.",
+            "Separate tags with commas. When you also type a title, only Browse, Author and Tags apply.",
         },
         [
+          // The author on a title page fills in this row, which it finds by its ID
+          this.input("author", "Author"),
           this.input("tags", "Tags"),
           this.input("excludedTags", "Excluded Tags"),
           this.input("minWords", "Minimum Words"),
@@ -152,7 +154,7 @@ export class SearchForm extends AdvancedSearchForm {
     return this.values;
   }
 
-  private input(id: "tags" | "excludedTags" | "minWords" | "maxWords", title: string) {
+  private input(id: "author" | "tags" | "excludedTags" | "minWords" | "maxWords", title: string) {
     return InputRow(id, {
       title,
       value: this.values[id] ?? "",

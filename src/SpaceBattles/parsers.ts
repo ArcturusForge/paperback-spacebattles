@@ -92,6 +92,7 @@ export function parseThreadList(body: string): {
       // Rows also hold award icons, so not every image is a cover
       imageUrl: imageUrl(row.find('[class*="icon"] img, [class*="cover"] img, .contentRow-figure img').first()),
       subtitle: stats.slice(0, 2).join(" · ") || undefined,
+      author: row.attr("data-author"),
       isQuest: row.find('a[href*="/forums/quests."], a[href*="/forums/story-only."]').length > 0,
     });
   }
@@ -143,6 +144,8 @@ export function parseMangaDetails(body: string): MangaInfo {
     .trim();
   if (synopsis.length > 1500) synopsis = `${synopsis.slice(0, 1500).trimEnd()}…`;
 
+  const author = cleanText(firstPost.find(".message-user .username").first().text());
+
   const tagGroups = new Map<string, TagSection>();
   for (const element of $(".p-description a.tagItem").toArray()) {
     const tag = $(element);
@@ -166,7 +169,26 @@ export function parseMangaDetails(body: string): MangaInfo {
     secondaryTitles: [],
     contentType: "novel",
     thumbnailUrl: imageUrl(header.find(".threadmarkListingHeader-icon img").first()),
-    author: cleanText(firstPost.find(".message-user .username").first().text()) || undefined,
+    author: author || undefined,
+    extras: author
+      ? [
+          {
+            type: "staff",
+            id: "author",
+            title: "Author",
+            items: [
+              {
+                id: author,
+                staff: {
+                  title: author,
+                  subtitle: "More by this author",
+                  imageUrl: imageUrl(firstPost.find(".message-avatar img").first()),
+                },
+              },
+            ],
+          },
+        ]
+      : [],
     synopsis,
     status: siteStatus === "Complete" ? "Completed" : siteStatus,
     contentRating: tags.some((tag) => /\b(gore|sex|sexual|nsfw|lewd|smut)\b/i.test(tag))
