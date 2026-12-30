@@ -1,31 +1,38 @@
-# SpaceBattles for Paperback
+# ArcturusForge Extensions
 
-A Paperback 0.9 extension for reading stories and quests from [SpaceBattles](https://forums.spacebattles.com). It is unofficial and not connected to SpaceBattles or Paperback.
+Text story extensions for Paperback 0.9. They are unofficial and not connected to Paperback or to the sites.
 
-- Threadmarks become chapters. Sidestories, apocrypha and other categories open from a story's page as separate titles, or can be merged into the chapter list in the settings.
-- Only the story post is shown, without replies, signatures or forum controls.
-- Browse by latest chapter or watchers, and filter by author, tag or word count. Tap the author on a story's page to see their other stories.
-- Search by title, or paste a thread link to open it.
-- Logging in is optional and happens on the SpaceBattles page itself.
-
-## Publish
-
-1. Push this project to the `main` branch of a **public** GitHub repository named `paperback-spacebattles`.
-2. Wait for **Build and publish** to finish under **Actions**.
-3. In **Settings > Pages**, choose **Deploy from a branch**, then `gh-pages` and `/ (root)`.
-
-With another account or repository name, also change `FALLBACK_COVER` in `src/SpaceBattles/models.ts`.
+| Extension | Site | Notes |
+| --- | --- | --- |
+| SpaceBattles | forums.spacebattles.com | Stories and quests |
+| Sufficient Velocity | forums.sufficientvelocity.com | Stories and quests |
+| Questionable Questing | forum.questionablequesting.com | Adult. NSFW forums need an account |
+| Fiction.live | fiction.live | Interactive stories, with votes and reader posts |
 
 ## Install
 
-Add this repository under extensions in Paperback 0.9:
+Open this page on your phone and tap **Add Repository to Paperback**:
 
-    https://arcturusforge.github.io/paperback-spacebattles/0.9/stable
+https://arcturusforge.github.io/paperback-spacebattles/0.9/stable/
 
-## Change it
+The repository keeps its first name, because renaming it would break that address.
 
-Requires Node.js 24. Run `npm install`, then `npm run serve` to test on a phone in the same network. Raise `version` in `src/SpaceBattles/pbconfig.ts` with every release, or Paperback won't offer the update.
+## What they do
+
+- Threadmarks, or chapter marks on Fiction.live, become chapters. Replies and signatures are left out.
+- Sidestories, appendices and routes open from a story's page as separate titles.
+- Tap the author on a story's page to see their other stories.
+- Paste a link into the search to open that story.
+- Logging in is optional and happens on the site's own page.
+
+## Development
+
+Requires Node.js 24. Run `npm install`, then `npm run serve` to test on a phone in the same network. Pushing to `main` publishes the extensions.
+
+- `src/shared/xenforo` reads any XenForo forum with the threadmarks add-on. To add a forum, copy the folder of an existing one and change its `main.ts` and `pbconfig.ts`.
+- `src/shared` holds what every extension uses, such as requests and the conversion to XHTML.
+- Raise `version` in an extension's `pbconfig.ts` with every release, also after a change in `src/shared`. Paperback won't offer the update otherwise.
 
 ## Credits
 
-The structure follows the [Inkdex](https://github.com/inkdex) extension template. Details of the forum's pages come from [FanFicFare](https://github.com/JimmXinu/FanFicFare). Licensed under AGPL-3.0-or-later.
+The structure follows the [Inkdex](https://github.com/inkdex) extension template. Details of the sites come from [FanFicFare](https://github.com/JimmXinu/FanFicFare), [ficlivedl](https://github.com/alethiophile/ficlivedl) and [lncrawl](https://github.com/lncrawl/sources). Licensed under AGPL-3.0-or-later.

@@ -1,7 +1,7 @@
 {
-  "name": "SpaceBattles for Paperback",
+  "name": "ArcturusForge Extensions",
   "private": true,
-  "description": "Read SpaceBattles stories and quests in Paperback 0.9.",
+  "description": "Text stories in Paperback 0.9, from SpaceBattles, Sufficient Velocity, Questionable Questing and Fiction.live.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {

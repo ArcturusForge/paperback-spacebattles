@@ -1,0 +1,80 @@
+import { DiscoverSectionType } from "@paperback/types";
+
+import { XenForoExtension } from "../shared/xenforo/extension";
+
+export const QuestionableQuesting = new XenForoExtension({
+  id: "QuestionableQuesting",
+  name: "Questionable Questing",
+  domain: "https://forum.questionablequesting.com",
+  forums: [
+    { id: "stories", title: "Stories", path: "/forums/creative-writing.19/", node: "19" },
+    { id: "quests", title: "Quests", path: "/forums/questing.20/", node: "20" },
+    { id: "nsfw-stories", title: "NSFW Stories", path: "/forums/nsfw-creative-writing.29/", node: "29", membersOnly: true },
+    { id: "nsfw-quests", title: "NSFW Quests", path: "/forums/nsfw-quest", membersOnly: true },
+  ],
+  sections: [
+    {
+      id: "updated",
+      title: "Recently Updated Stories",
+      type: DiscoverSectionType.simpleCarousel,
+      forum: "stories",
+      query: "order=last_threadmark&direction=desc",
+    },
+    {
+      id: "nsfw-updated",
+      title: "Recently Updated NSFW Stories",
+      type: DiscoverSectionType.simpleCarousel,
+      forum: "nsfw-stories",
+      query: "order=last_threadmark&direction=desc",
+    },
+    {
+      id: "quests",
+      title: "Recently Updated Quests",
+      type: DiscoverSectionType.simpleCarousel,
+      forum: "quests",
+      query: "order=last_threadmark&direction=desc",
+    },
+    {
+      id: "nsfw-quests",
+      title: "Recently Updated NSFW Quests",
+      type: DiscoverSectionType.simpleCarousel,
+      forum: "nsfw-quests",
+      query: "order=last_threadmark&direction=desc",
+    },
+    {
+      id: "trending",
+      title: "Most Viewed, Active This Week",
+      type: DiscoverSectionType.simpleCarousel,
+      forum: "stories",
+      query: "order=view_count&direction=desc&last_days=7",
+    },
+    {
+      id: "nsfw-trending",
+      title: "Most Viewed NSFW, Active This Week",
+      type: DiscoverSectionType.simpleCarousel,
+      forum: "nsfw-stories",
+      query: "order=view_count&direction=desc&last_days=7",
+    },
+  ],
+  tags: [
+    "original work",
+    "fantasy",
+    "action",
+    "adventure",
+    "comedy",
+    "crossover",
+    "isekai",
+    "magic",
+    "xianxia",
+    "cultivation",
+    "system",
+    "power progression",
+    "harry potter",
+    "a song of ice and fire",
+    "warhammer 40k",
+    "dc comics",
+  ],
+  cookiePrefix: "xf_",
+  readerPostsPerPage: 30,
+  extendedFilters: false,
+});

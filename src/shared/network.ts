@@ -7,7 +7,7 @@ import {
   type Response,
 } from "@paperback/types";
 
-import { DOMAIN } from "./models";
+import { getSite } from "./site";
 
 export const rateLimiter = new BasicRateLimiter("rateLimiter", {
   numberOfRequests: 2,
@@ -23,7 +23,7 @@ class HeaderInterceptor extends PaperbackInterceptor {
       ...request,
       headers: {
         ...request.headers,
-        referer: `${DOMAIN}/`,
+        referer: `${getSite().domain}/`,
         // Has to match the browser that solved the Cloudflare check
         "user-agent": await Application.getDefaultUserAgent(),
       },
@@ -50,7 +50,8 @@ export class HttpError extends Error {
   }
 }
 
-export async function makeRequest(request: Request): Promise<string> {
+export async function makeRequest(request: Request, challengeUrl?: string): Promise<string> {
+  const { name: site, domain } = getSite();
   const [response, buffer] = await Application.scheduleRequest(request);
   const body = Application.arrayBufferToUTF8String(buffer);
 
@@ -64,7 +65,7 @@ export async function makeRequest(request: Request): Promise<string> {
   if (isChallenge) {
     throw new CloudflareError({
       // The check can apply to a single page, so open the one that was blocked
-      url: request.method === "GET" ? request.url : `${DOMAIN}/search/?type=post`,
+      url: challengeUrl ?? (request.method === "GET" ? request.url : `${domain}/`),
       method: "GET",
       headers: { "user-agent": await Application.getDefaultUserAgent() },
     });
@@ -79,11 +80,11 @@ export async function makeRequest(request: Request): Promise<string> {
       .slice(0, 200);
     throw new HttpError(
       response.status,
-      `SpaceBattles didn't allow this page${reason ? ` ("${reason}")` : ""}. It may need an account: log in from this extension's settings.`,
+      `${site} didn't allow this page${reason ? ` ("${reason}")` : ""}. It may need an account: log in from this extension's settings.`,
     );
   }
   if (response.status === 429) {
-    throw new HttpError(429, "SpaceBattles is limiting requests. Wait a minute and try again.");
+    throw new HttpError(429, `${site} is limiting requests. Wait a minute and try again.`);
   }
   if (response.status < 200 || response.status >= 300) {
     throw new HttpError(
