@@ -7,7 +7,7 @@ Text story extensions for Paperback 0.9. They are unofficial and not connected t
 | SpaceBattles | forums.spacebattles.com | Stories and quests |
 | Sufficient Velocity | forums.sufficientvelocity.com | Stories and quests |
 | Questionable Questing | forum.questionablequesting.com | Adult. NSFW forums need an account |
-| Fiction.live | fiction.live | Interactive stories, with votes and reader posts |
+| Fiction.live | fiction.live | Interactive stories. Votes and reader posts can be compact, full or hidden |
 
 ## Install
 

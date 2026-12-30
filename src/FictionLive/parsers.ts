@@ -3,7 +3,7 @@ import * as cheerio from "cheerio";
 
 import { cleanText, fallbackCover, toId } from "../shared/site";
 import { escapeXml, nodeToXhtml } from "../shared/xhtml";
-import { getShowReaderPosts, getShowSpoilers, getShowVotes } from "./forms";
+import { getReaderPostStyle, getShowSpoilers, getVoteStyle } from "./forms";
 import { DOMAIN, END_OF_TIME, STATUSES, type Chunk, type StoryNode } from "./models";
 
 export interface ChapterRange {
@@ -141,20 +141,86 @@ export function parseAppendices(story: StoryNode): ChapterRange[] {
 }
 
 export function parseChunks(chunks: Chunk[], includeAppendices: boolean): string {
-  const showVotes = getShowVotes();
-  const showReaderPosts = getShowReaderPosts();
+  const story: string[] = [];
+  const ending: string[] = [];
 
-  return chunks
-    .filter(({ t }) => includeAppendices || !isAppendix(t))
-    .map((chunk) => {
-      if (chunk.nt === "chapter") return toXhtml(chunk.b ?? "");
-      if (chunk.nt === "choice" && showVotes) return parseVote(chunk);
-      if (chunk.nt === "readerPost" && showReaderPosts) return parseReaderPosts(chunk);
-      return "";
-    })
-    .filter((html) => html.length > 0)
-    .map((html) => `<div>${html}</div>`)
-    .join("");
+  const addInput = (style: string, compact: string, full: string): void => {
+    if (style === "hidden" || !full) return;
+    if (style === "full") {
+      story.push(full);
+      return;
+    }
+    // The number connects the line to the full version at the end
+    const number = style === "end" ? `[${ending.push(full)}] ` : "";
+    story.push(`<p><small>${number}${compact}</small></p>`);
+  };
+
+  for (const chunk of chunks) {
+    if (!includeAppendices && isAppendix(chunk.t)) continue;
+    if (chunk.nt === "chapter") story.push(toXhtml(chunk.b ?? ""));
+    if (chunk.nt === "choice") addInput(getVoteStyle(), summarizeVote(chunk), parseVote(chunk));
+    if (chunk.nt === "readerPost") {
+      addInput(getReaderPostStyle(), summarizeReaderPosts(chunk), parseReaderPosts(chunk));
+    }
+  }
+
+  const parts = story.filter((html) => html.length > 0).map((html) => `<div>${html}</div>`);
+  if (ending.length > 0) {
+    parts.push("<hr /><h3>Reader Input</h3>");
+    ending.forEach((html, i) => parts.push(`<div><p><small>[${i + 1}]</small></p>${html}</div>`));
+  }
+  return parts.join("");
+}
+
+function toLine(html: string, maxLength: number): string {
+  const $ = cheerio.load(html);
+  if (!getShowSpoilers()) $(".tydai-spoiler, spoiler").replaceWith("[Spoiler hidden]");
+  const line = cleanText(htmlToText($("body").html() ?? "").replace(/\n+/g, " · "));
+  return escapeXml(line.length > maxLength ? `${line.slice(0, maxLength).trimEnd()}…` : line);
+}
+
+const summaryTitle = (chunk: Chunk, fallback: string): string =>
+  toLine(chunk.b ?? "", 80).replace(/:$/, "") || fallback;
+
+function summarizeVote(chunk: Chunk): string {
+  const title = summaryTitle(chunk, "Vote");
+  const options = countVotes(chunk);
+  const most = options[0]?.votes ?? 0;
+  if (most === 0) return `${title}: no votes`;
+
+  const winners = options.filter(({ votes }) => votes === most);
+  const voters = Object.keys(chunk.votes ?? {}).length;
+  const result = `(${most} of ${voters}${winners.length > 1 ? ", tied" : ""})`;
+  const names = winners.slice(0, 3).map(({ text }) => `<strong>${toLine(text, 160)}</strong>`);
+  if (winners.length > 3) names.push(`${winners.length - 3} more`);
+  return `${title}: ${names.join(" / ")} ${result}`;
+}
+
+function summarizeReaderPosts(chunk: Chunk): string {
+  // Results by what was rolled, such as "1d100+25" with 44 and 56
+  const rolls = new Map<string, string[]>();
+  for (const dice of Object.values(chunk.dice ?? {})) {
+    const text = cleanText(htmlToText(dice ?? ""));
+    // One reader can have rolled several times
+    for (const roll of text.split(/(?=Dice:)/)) {
+      const formula = roll.match(/^Dice:\s*(\S+)/)?.[1];
+      const result = roll.match(/=\s*([-\d][-\d,\s]*?)\s*$/)?.[1];
+      if (formula && result) rolls.set(formula, [...(rolls.get(formula) ?? []), result]);
+    }
+  }
+
+  const posts = Object.values(chunk.votes ?? {}).filter(
+    (post) => typeof post === "string" && post.trim().length > 0,
+  ).length;
+
+  const parts = [...rolls].map(([formula, results]) => {
+    const shown = results.slice(0, 8).map((result) => result.replace(/,\s*/g, "/"));
+    const more = results.length > 8 ? ` and ${results.length - 8} more` : "";
+    return `${escapeXml(formula)} → <strong>${escapeXml(shown.join(", "))}</strong>${more}`;
+  });
+  if (posts > 0) parts.push(`${posts} reader ${posts === 1 ? "post" : "posts"}`);
+
+  return `${summaryTitle(chunk, rolls.size > 0 ? "Rolls" : "Readers")}: ${parts.join(" · ") || "dice rolled"}`;
 }
 
 function toXhtml(html: string): string {
@@ -162,7 +228,8 @@ function toXhtml(html: string): string {
   return nodeToXhtml(body, { showSpoilers: getShowSpoilers(), imageUrls });
 }
 
-function parseVote(chunk: Chunk): string {
+// The options that weren't rejected, with the most votes first
+function countVotes(chunk: Chunk): { text: string; votes: number }[] {
   const options = (chunk.choices ?? []).map((text) => ({ text: String(text), votes: 0 }));
   for (const vote of Object.values(chunk.votes ?? {})) {
     for (const index of Array.isArray(vote) ? vote : [vote]) {
@@ -172,10 +239,13 @@ function parseVote(chunk: Chunk): string {
   }
 
   const rejected = new Set((chunk.xOut ?? []).map(Number));
-  const items = options
+  return options
     .filter(({ text }, i) => !rejected.has(i) && text !== "permanentlyRemoved")
-    .sort((a, b) => b.votes - a.votes)
-    .map(({ text, votes }) => `<li>${toXhtml(text)} <strong>(${votes})</strong></li>`);
+    .sort((a, b) => b.votes - a.votes);
+}
+
+function parseVote(chunk: Chunk): string {
+  const items = countVotes(chunk).map(({ text, votes }) => `<li>${toXhtml(text)} <strong>(${votes})</strong></li>`);
   if (items.length === 0) return "";
 
   return `<blockquote><div><strong>${toXhtml(chunk.b || "Vote")}</strong></div><ul>${items.join("")}</ul></blockquote>`;

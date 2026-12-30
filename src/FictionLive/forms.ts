@@ -10,12 +10,16 @@ import {
 } from "@paperback/types";
 
 import { decodeId } from "../shared/site";
-import { INTERACTIONS, LENGTHS, RATINGS, STATUSES, type SearchMetadata } from "./models";
+import { INPUT_STYLES, INTERACTIONS, LENGTHS, RATINGS, STATUSES, type SearchMetadata } from "./models";
 
 const getToggle = (id: string): boolean => (Application.getState(id) as boolean | undefined) ?? true;
 
-export const getShowVotes = (): boolean => getToggle("showVotes");
-export const getShowReaderPosts = (): boolean => getToggle("showReaderPosts");
+// These were switches before, and one that was turned off stays off
+const getInputStyle = (id: string, oldSwitch: string): string =>
+  (Application.getState(id) as string | undefined) ?? (getToggle(oldSwitch) ? "compact" : "hidden");
+
+export const getVoteStyle = (): string => getInputStyle("voteStyle", "showVotes");
+export const getReaderPostStyle = (): string => getInputStyle("readerPostStyle", "showReaderPosts");
 export const getShowSpoilers = (): boolean => getToggle("showSpoilers");
 
 export function getRatings(): string[] {
@@ -50,15 +54,31 @@ export class SettingsForm extends Form {
         {
           id: "reading",
           header: "Reading",
-          footer: "Applies to chapters that are opened or downloaded from now on.",
+          footer:
+            "Compact is one line with the winning option, or the rolls and the number of posts. Applies to chapters that are opened or downloaded from now on.",
         },
         [
-          this.toggle("showVotes", "Show Votes", "Options and their results, without rejected ones"),
-          this.toggle("showReaderPosts", "Show Reader Posts", "What readers wrote and rolled"),
+          this.inputStyle("voteStyle", "Votes", getVoteStyle()),
+          this.inputStyle("readerPostStyle", "Reader Posts and Dice", getReaderPostStyle()),
           this.toggle("showSpoilers", "Show Spoiler Text", "Off replaces it with a short note"),
         ],
       ),
     ];
+  }
+
+  private inputStyle(id: string, title: string, value: string) {
+    return SelectRow(id, {
+      title,
+      layout: "list",
+      value: [value],
+      items: INPUT_STYLES,
+      minItemCount: 1,
+      maxItemCount: 1,
+      onValueChange: closureSelector(this, id, async (values: string[]) => {
+        Application.setState(values[0] ?? "compact", id);
+        this.reloadForm();
+      }),
+    });
   }
 
   private toggle(id: string, title: string, subtitle: string) {

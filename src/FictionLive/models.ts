@@ -36,6 +36,14 @@ export const SORTS = [
   { id: "replies", label: "Most Replies" },
 ];
 
+// How votes and reader posts are shown between the parts of a story
+export const INPUT_STYLES = [
+  { id: "compact", title: "Compact" },
+  { id: "end", title: "Compact, Full at Chapter End" },
+  { id: "full", title: "Full" },
+  { id: "hidden", title: "Hidden" },
+];
+
 export const DISCOVER_SECTIONS = [
   { id: "hot", title: "Hot", type: DiscoverSectionType.prominentCarousel, sort: "hot" },
   {
