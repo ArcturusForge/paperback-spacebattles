@@ -3,6 +3,7 @@ import {
   CloudflareError,
   CookieStorageInterceptor,
   PaperbackInterceptor,
+  type Cookie,
   type Request,
   type Response,
 } from "@paperback/types";
@@ -41,6 +42,13 @@ class HeaderInterceptor extends PaperbackInterceptor {
 
 export const headerInterceptor = new HeaderInterceptor("headers");
 
+/** Keeps what the user got for passing a check. */
+export function saveChallengeCookies(cookies: Cookie[]): void {
+  for (const cookie of cookies) {
+    if (/^_{0,2}cf|anubis/i.test(cookie.name)) cookieStorage.setCookie(cookie);
+  }
+}
+
 export class HttpError extends Error {
   constructor(
     public readonly status: number,
@@ -61,7 +69,9 @@ export async function makeRequest(request: Request, challengeUrl?: string): Prom
       ([name, value]) => name.toLowerCase() === "cf-mitigated" && value === "challenge",
     ) ||
     ((response.status === 403 || response.status === 503) &&
-      /_cf_chl_opt|<title>Just a moment/i.test(body));
+      /_cf_chl_opt|<title>Just a moment/i.test(body)) ||
+    // Another service with the same purpose
+    body.includes('id="anubis_challenge"');
   if (isChallenge) {
     throw new CloudflareError({
       // The check can apply to a single page, so open the one that was blocked

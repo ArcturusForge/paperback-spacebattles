@@ -83,6 +83,14 @@ function convert(node: MarkupNode, options: XhtmlOptions): string {
     return `<blockquote><div><strong>${heading}</strong></div>${childrenToXhtml(content, options)}</blockquote>`;
   }
 
+  // Royal Road
+  if (classes.includes("spoiler") || classes.includes("spoiler-new")) {
+    const heading = escapeXml((attributes["data-caption"] ?? "").trim() || "Spoiler");
+    if (!options.showSpoilers) return `<p><em>[${heading} hidden]</em></p>`;
+    const content = findByClass(node, "spoiler-inner") ?? node;
+    return `<blockquote><div><strong>${heading}</strong></div>${childrenToXhtml(content, options)}</blockquote>`;
+  }
+
   // Fiction.live
   if (classes.includes("tydai-spoiler") || tag === "spoiler") {
     if (!options.showSpoilers) return "<em>[Spoiler hidden]</em>";

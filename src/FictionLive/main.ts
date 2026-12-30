@@ -23,6 +23,7 @@ import {
   HttpError,
   makeRequest,
   rateLimiter,
+  saveChallengeCookies,
 } from "../shared/network";
 import { fallbackCover, formEncode, decodeId, setSite, encodeId } from "../shared/site";
 import { toDocument } from "../shared/xhtml";
@@ -90,9 +91,7 @@ export class FictionLiveExtension implements ExtensionImpl<typeof pbconfig> {
     cookies: Cookie[],
     _localStorage: Record<string, string>,
   ): Promise<void> {
-    for (const cookie of cookies) {
-      if (/^_{0,2}cf/i.test(cookie.name)) cookieStorage.setCookie(cookie);
-    }
+    saveChallengeCookies(cookies);
   }
 
   async getSettingsForm(): Promise<Form> {

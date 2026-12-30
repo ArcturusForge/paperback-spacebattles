@@ -26,6 +26,7 @@ import {
   HttpError,
   makeRequest,
   rateLimiter,
+  saveChallengeCookies,
 } from "../network";
 import { absoluteUrl, decodeId, encodeId, formEncode, setSite } from "../site";
 import { coverInterceptor, findCover, saveCover } from "./covers";
@@ -117,9 +118,7 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
     cookies: Cookie[],
     _localStorage: Record<string, string>,
   ): Promise<void> {
-    for (const cookie of cookies) {
-      if (/^_{0,2}cf/i.test(cookie.name)) cookieStorage.setCookie(cookie);
-    }
+    saveChallengeCookies(cookies);
   }
 
   async getSettingsForm(): Promise<Form> {
