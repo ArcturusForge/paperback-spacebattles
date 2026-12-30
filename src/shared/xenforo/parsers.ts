@@ -3,6 +3,7 @@ import * as cheerio from "cheerio";
 
 import { absoluteUrl, cleanText, fallbackCover, getSite, encodeId, toId } from "../site";
 import { nodeToXhtml, toDocument } from "../xhtml";
+import { markCover } from "./covers";
 import { getShowSpoilers } from "./forms";
 import type { ParsedCategory, ParsedThread, ParsedThreadmark } from "./models";
 
@@ -67,7 +68,12 @@ export function parseThreadList(body: string): {
       mangaId: id,
       title,
       // Rows also hold award icons, so not every image is a cover
-      imageUrl: imageUrl(row.find('[class*="icon"] img, [class*="cover"] img, .contentRow-figure img').first()),
+      imageUrl: markCover(
+        id,
+        imageUrl(
+          row.find('[class*="icon"] img, [class*="cover"] img, .contentRow-figure img').first(),
+        ),
+      ),
       subtitle: stats.slice(0, 2).join(" · ") || undefined,
       author: row.attr("data-author"),
     });

@@ -15,6 +15,7 @@ import {
 
 import { cookieStorage } from "../network";
 import { decodeId, encodeId } from "../site";
+import { getLoadCovers, setLoadCovers } from "./covers";
 import { AUTHOR, findTags, type FilterControl, type FilterForm } from "./filters";
 import { EXTRA_CATEGORIES, getXenForoSite, RATINGS, type SearchMetadata } from "./models";
 
@@ -81,15 +82,24 @@ export class SettingsForm extends Form {
               }),
         ],
       ),
-      ...(members.length > 0
-        ? [
-            Section(
-              {
-                id: "browsing",
-                header: "Browsing",
-                footer: "What a search starts with. You can change it in the search filters.",
-              },
-              [
+      Section(
+        {
+          id: "browsing",
+          header: "Browsing",
+          footer:
+            "Lists on the site only have the author's picture. Covers are loaded from each story's page as you scroll, so they take a moment the first time.",
+        },
+        [
+          ToggleRow("loadCovers", {
+            title: "Show Covers in Lists",
+            value: getLoadCovers(),
+            onValueChange: closureSelector(this, "loadCovers", async (value: boolean) => {
+              setLoadCovers(value);
+              this.reloadForm();
+            }),
+          }),
+          ...(members.length > 0
+            ? [
                 SelectRow("ratings", {
                   title: "Default Content Rating",
                   layout: "list",
@@ -102,10 +112,10 @@ export class SettingsForm extends Form {
                     this.reloadForm();
                   }),
                 }),
-              ],
-            ),
-          ]
-        : []),
+              ]
+            : []),
+        ],
+      ),
       Section(
         {
           id: "reading",

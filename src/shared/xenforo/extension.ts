@@ -27,6 +27,7 @@ import {
   rateLimiter,
 } from "../network";
 import { absoluteUrl, decodeId, encodeId, formEncode, setSite } from "../site";
+import { coverInterceptor, findCover, saveCover } from "./covers";
 import {
   AUTHOR,
   fillForm,
@@ -103,6 +104,7 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
   }
 
   async initialise(): Promise<void> {
+    coverInterceptor.registerInterceptor();
     rateLimiter.registerInterceptor();
     cookieStorage.registerInterceptor();
     headerInterceptor.registerInterceptor();
@@ -245,6 +247,7 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
     const { threadId, categoryId } = parseMangaId(mangaId);
     const shareUrl = `${this.site.domain}/threads/${threadId}/`;
     const body = await makeRequest({ url: shareUrl, method: "GET" });
+    saveCover(threadId, findCover(body));
     const info = parseMangaDetails(body);
     const { categories } = parseCategories(body);
     const current = categories.find(({ id }) => id === categoryId);
