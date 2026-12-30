@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-30T21:10:35.644Z",
+  "buildTime": "2026-12-30T21:19:56.395Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.95",
     "types": "1.0.0-alpha.95"
@@ -58,7 +58,7 @@
     {
       "name": "Royal Road",
       "description": "Extension that pulls web novels from royalroad.com, without the hidden notices in chapters.",
-      "version": "1.0.0-alpha.1",
+      "version": "1.0.0-alpha.2",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -76,7 +76,7 @@
           "github": "https://github.com/ArcturusForge"
         }
       ],
-      "id": "RoyalRoadReader"
+      "id": "RoyalRoad"
     },
     {
       "name": "SpaceBattles",
