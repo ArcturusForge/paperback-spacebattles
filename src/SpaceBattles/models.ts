@@ -15,13 +15,13 @@ export const READER_POSTS_PER_PAGE = 10;
 // The site's main threadmark category. It is always loaded; the others are optional.
 export const MAIN_CATEGORY = "1";
 
-// Matched by name, because that is what the thread page shows.
+// Matched by name, because that is what the thread page shows. Paperback rejects IDs with spaces.
 export const EXTRA_CATEGORIES = [
   { id: "sidestory", title: "Sidestory" },
   { id: "apocrypha", title: "Apocrypha" },
   { id: "media", title: "Media" },
   { id: "informational", title: "Informational" },
-  { id: "staff post", title: "Staff Post" },
+  { id: "staff-post", title: "Staff Post" },
 ];
 
 export const DISCOVER_SECTIONS = [

@@ -255,7 +255,7 @@ export class SpaceBattlesExtension implements ExtensionImpl<typeof pbconfig> {
 
     const extras = categoryId === MAIN_CATEGORY ? getExtraCategories() : [];
     const wanted = categories
-      .filter(({ id, name }) => id === categoryId || extras.includes(name.toLowerCase()))
+      .filter(({ id, name }) => id === categoryId || extras.includes(name.toLowerCase().replace(/\s+/g, "-")))
       .sort((a, b) => Number(a.id) - Number(b.id));
 
     const chapters: Chapter[] = [];

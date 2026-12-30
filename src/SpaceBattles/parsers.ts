@@ -19,6 +19,10 @@ type MarkupNode = {
   childNodes?: ArrayLike<MarkupNode>;
 };
 
+// Paperback rejects IDs that are empty or have spaces or non-Latin letters
+const toId = (text: string): string =>
+  encodeURIComponent(text.toLowerCase().replace(/\s+/g, "-")).replace(/[^a-z0-9%.-]/gi, "") || "tag";
+
 export function absoluteUrl(url: string): string {
   if (/^(https?:|mailto:)/i.test(url)) return url;
   if (url.startsWith("//")) return `https:${url}`;
@@ -150,15 +154,9 @@ export function parseMangaDetails(body: string): MangaInfo {
     const title = cleanText(tag.text());
     if (!title) continue;
 
-    const id = group.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const id = toId(group);
     const section = tagGroups.get(id) ?? { id, title: group, tags: [] };
-    section.tags.push({
-      id: title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, ""),
-      title,
-    });
+    section.tags.push({ id: toId(title), title });
     tagGroups.set(id, section);
   }
   const tags = [...tagGroups.values()].flatMap((group) => group.tags.map((tag) => tag.title));
