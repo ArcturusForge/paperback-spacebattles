@@ -8,6 +8,10 @@ export interface Forum {
   path: string;
   /** For the site search. Left out when it isn't known, and then read from the front page. */
   node?: string;
+  /** For sites that split their stories by rating. */
+  rating?: "sfw" | "nsfw";
+  /** What the forum is for. Forums with the same section only differ in rating. */
+  section: string;
   /** Hidden until the user logs in, because the site refuses guests */
   membersOnly?: boolean;
 }
@@ -22,8 +26,6 @@ export interface XenForoSite extends Site {
   /** What the site puts in front of its cookie names */
   cookiePrefix: string;
   readerPostsPerPage: number;
-  /** Whether forum lists can leave out tags, limit the word count, and sort by watchers */
-  extendedFilters: boolean;
 }
 
 export const getXenForoSite = (): XenForoSite => getSite() as XenForoSite;
@@ -42,14 +44,10 @@ export const EXTRA_CATEGORIES = [
   { id: "staff-post", title: "Staff Post" },
 ];
 
-export const BROWSE_SORTS = [
-  { id: "last_threadmark", label: "Latest Chapter" },
-  { id: "post_date", label: "Newest Thread" },
-  { id: "reply_count", label: "Replies" },
-  { id: "view_count", label: "Views" },
+export const RATINGS = [
+  { id: "sfw", title: "SFW" },
+  { id: "nsfw", title: "NSFW" },
 ];
-
-export const EXTENDED_SORTS = [{ id: "watchers", label: "Watchers" }, ...BROWSE_SORTS];
 
 export const SEARCH_SORTS = [
   { id: "relevance", label: "Relevance" },
@@ -57,15 +55,17 @@ export const SEARCH_SORTS = [
   { id: "replies", label: "Replies" },
 ];
 
-export type PageMetadata = { url: string };
+/** More than one when several forums are shown together */
+export type PageMetadata = { urls: string[] };
 
 export interface SearchMetadata extends JSONObject {
   section?: string;
+  ratings?: string[];
+  /** These two are apart from the other filters, because title pages and popular tags set them */
   author?: string;
   tags?: string;
-  excludedTags?: string;
-  minWords?: string;
-  maxWords?: string;
+  /** By the name of the site's field */
+  filters?: Record<string, string[]>;
 }
 
 export type ParsedThread = {

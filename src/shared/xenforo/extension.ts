@@ -26,16 +26,31 @@ import {
   makeRequest,
   rateLimiter,
 } from "../network";
-import { absoluteUrl, formEncode, fromAuthorId, setSite } from "../site";
-import { getExtraCategories, isLoggedIn, SearchForm, SettingsForm } from "./forms";
+import { absoluteUrl, decodeId, encodeId, formEncode, setSite } from "../site";
 import {
-  BROWSE_SORTS,
-  EXTENDED_SORTS,
+  AUTHOR,
+  fillForm,
+  filterQuery,
+  findTags,
+  getFilterForm,
+  parseFilterForm,
+  toSearchFields,
+  type FilterForm,
+} from "./filters";
+import {
+  getDefaultRatings,
+  getExtraCategories,
+  isLoggedIn,
+  SearchForm,
+  SettingsForm,
+} from "./forms";
+import {
   MAIN_CATEGORY,
   SEARCH_SORTS,
   THREADMARKS_PER_PAGE,
   type Forum,
   type PageMetadata,
+  type ParsedThread,
   type ParsedThreadmark,
   type SearchMetadata,
   type XenForoSite,
@@ -49,13 +64,9 @@ import {
   parseThreadmarks,
 } from "./parsers";
 
-type PostThreadmark = Extract<ParsedThreadmark, { type: "post" }>;
+const DEFAULT_SORT = "last_threadmark";
 
-const splitTags = (tags: string | undefined): string[] =>
-  (tags ?? "")
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter((tag) => tag.length > 0);
+type PostThreadmark = Extract<ParsedThreadmark, { type: "post" }>;
 
 // A category other than the main story is its own title, such as "1234-c4" for the sidestories of
 // thread 1234. Paperback can't group chapters, but it can link titles to each other.
@@ -67,6 +78,13 @@ const parseMangaId = (mangaId: string): { threadId: string; categoryId?: string 
 // Some sites name a category in the plural
 const toCategoryId = (name: string): string =>
   name.toLowerCase().replace(/\s+/g, "-").replace(/^sidestories$/, "sidestory");
+
+// Takes turns between the lists, so that every forum is seen on the first page
+function interleave(lists: ParsedThread[][]): ParsedThread[] {
+  const length = Math.max(0, ...lists.map((list) => list.length));
+  const items = Array.from({ length }, (_, i) => lists.flatMap((list) => list[i] ?? [])).flat();
+  return items.filter((item, i) => items.findIndex((x) => x.mangaId === item.mangaId) === i);
+}
 
 type Capabilities = ExtensionInfo & {
   capabilities: [
@@ -132,7 +150,7 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
     if (!config) throw new Error(`Unknown section ${section.id}`);
 
     const url =
-      metadata?.url ??
+      metadata?.urls[0] ??
       `${absoluteUrl((await this.resolveForum(this.getForum(config.forum))).path)}?${config.query}`;
     const { items, nextUrl } = parseThreadList(await makeRequest({ url, method: "GET" }));
 
@@ -147,16 +165,23 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
         imageUrl,
         subtitle,
       })),
-      metadata: nextUrl ? { url: nextUrl } : undefined,
+      metadata: nextUrl ? { urls: [nextUrl] } : undefined,
     };
   }
 
   async getAdvancedSearchForm(query: SearchQuery<SearchMetadata>): Promise<AdvancedSearchForm> {
-    return new SearchForm(query.metadata);
+    const load = async (values: SearchMetadata | undefined): Promise<FilterForm> =>
+      getFilterForm(await this.getFilterForum(values));
+    return new SearchForm(query.metadata, await load(query.metadata), load);
   }
 
   async getSortingOptions(query: SearchQuery<SearchMetadata>): Promise<SortingOption[]> {
-    return query.title.trim() ? SEARCH_SORTS : this.browseSorts;
+    if (query.title.trim()) return SEARCH_SORTS;
+
+    const { sorts } = await getFilterForm(await this.getFilterForum(query.metadata));
+    return sorts
+      .map(({ value, title }) => ({ id: encodeId(value), label: title }))
+      .sort((a, b) => Number(b.id === DEFAULT_SORT) - Number(a.id === DEFAULT_SORT));
   }
 
   async getSearchResults(
@@ -166,9 +191,6 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
   ): Promise<PagedResults<SearchResultItem>> {
     const title = query.title.trim();
     const filters = query.metadata ?? {};
-    const author = fromAuthorId(filters.author ?? "");
-    const forum = this.getForum(filters.section);
-
     // A pasted link opens that thread
     const host = this.site.domain.split(".").slice(-2).join(".");
     const threadId = title.match(/\/threads\/(?:[^/?#\s]*\.)?(\d+)/i)?.[1];
@@ -181,66 +203,33 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
       };
     }
 
-    let request: Request;
+    const author = decodeId(filters.author ?? "");
+    let pages: string[];
     if (metadata) {
-      request = { url: metadata.url, method: "GET" };
+      pages = await Promise.all(metadata.urls.map((url) => makeRequest({ url, method: "GET" })));
     } else if (title) {
-      const token = parseSearchToken(
-        await makeRequest({ url: `${this.site.domain}/search/?type=post`, method: "GET" }),
-      );
-      const order = SEARCH_SORTS.find(({ id }) => id === sortingOption?.id)?.id ?? "relevance";
-      const fields: [string, string][] = [
-        ["keywords", title],
-        ["c[title_only]", "1"],
-        ["search_type", "post"],
-        ["grouped", "1"],
-        ["order", order],
-      ];
-      const { node } = await this.resolveForum(forum);
-      if (node) fields.push(["c[nodes][]", node], ["c[child_nodes]", "1"]);
-      if (author) fields.push(["c[users]", author]);
-      if (filters.tags?.trim()) fields.push(["c[tags]", splitTags(filters.tags).join(", ")]);
-      fields.push(["_xfToken", token]);
-      request = {
-        url: `${this.site.domain}/search/search`,
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: formEncode(fields),
-      };
+      pages = [await this.searchByTitle(title, filters, sortingOption)];
     } else {
-      const order = this.browseSorts.find(({ id }) => id === sortingOption?.id)?.id ?? "last_threadmark";
-      const fields: [string, string][] = [
-        ["order", order],
-        ["direction", "desc"],
-        ...splitTags(filters.tags).map((tag, i): [string, string] => [`tags[${i}]`, tag]),
-        ...splitTags(filters.excludedTags).map((tag, i): [string, string] => [
-          `excludeTags[${i}]`,
-          tag,
-        ]),
-      ];
-      if (author) fields.push(["starter", author]);
-      const minWords = filters.minWords?.replace(/\D/g, "");
-      const maxWords = filters.maxWords?.replace(/\D/g, "");
-      if (minWords) fields.push(["min_word_count", minWords]);
-      if (maxWords) fields.push(["max_word_count", maxWords]);
-      request = {
-        url: `${absoluteUrl((await this.resolveForum(forum)).path)}?${formEncode(fields)}`,
-        method: "GET",
-      };
+      const sort = sortingOption ? decodeId(sortingOption.id) : DEFAULT_SORT;
+      pages = await Promise.all(
+        this.getForums(filters).map((forum) => this.browseForum(forum, filters, sort)),
+      );
     }
 
-    const { items: found, nextUrl } = parseThreadList(
-      await makeRequest(request, title ? `${this.site.domain}/search/?type=post` : undefined),
-    );
+    const lists = pages.map(parseThreadList);
+    const found = interleave(lists.map(({ items }) => items));
 
     // The site ignores the author when it doesn't know the name, and lists everything instead
     const items = found.filter(
       (item) => !author || !item.author || item.author.toLowerCase() === author.toLowerCase(),
     );
     if (found.length > 0 && items.length === 0) {
-      throw new Error(`No author named "${author}" found. It has to be their exact ${this.site.name} name.`);
+      throw new Error(
+        `No author named "${author}" found. It has to be their exact ${this.site.name} name.`,
+      );
     }
 
+    const urls = lists.flatMap(({ nextUrl }) => nextUrl ?? []);
     return {
       items: items.map(({ mangaId, title, imageUrl, subtitle }) => ({
         mangaId,
@@ -248,7 +237,7 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
         imageUrl,
         subtitle,
       })),
-      metadata: nextUrl ? { url: nextUrl } : undefined,
+      metadata: urls.length > 0 ? { urls } : undefined,
     };
   }
 
@@ -384,12 +373,105 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
     throw new Error(`Post ${chapterId} was not found. It may have been moved or deleted.`);
   }
 
-  private get browseSorts(): SortingOption[] {
-    return this.site.extendedFilters ? EXTENDED_SORTS : BROWSE_SORTS;
-  }
-
   private getForum(id: string | undefined): Forum {
     return this.site.forums.find((forum) => forum.id === id) ?? this.site.forums[0];
+  }
+
+  private getForums(filters: SearchMetadata | undefined): Forum[] {
+    const section = filters?.section ?? this.site.forums[0].section;
+    const ratings = filters?.ratings ?? getDefaultRatings();
+    const forums = this.site.forums.filter(
+      (forum) => forum.section === section && (!forum.rating || ratings.includes(forum.rating)),
+    );
+    return forums.length > 0 ? forums : [this.site.forums[0]];
+  }
+
+  // The forum whose filters are shown
+  private async getFilterForum(filters: SearchMetadata | undefined): Promise<Forum> {
+    const forum = this.getForums(filters)[0] ?? this.site.forums[0];
+    try {
+      return await this.resolveForum(forum);
+    } catch {
+      // Members only. The filters of the open forum are nearly the same.
+      return this.site.forums.find(({ section, node }) => section === forum.section && node) ?? forum;
+    }
+  }
+
+  private getChosen(form: FilterForm, filters: SearchMetadata): Record<string, string[]> {
+    const chosen = { ...filters.filters };
+    const author = decodeId(filters.author ?? "");
+    if (author) chosen[AUTHOR] = [author];
+    const tags = findTags(form);
+    if (tags && filters.tags?.trim()) chosen[tags.name] = [filters.tags];
+    return chosen;
+  }
+
+  private async browseForum(
+    unresolved: Forum,
+    filters: SearchMetadata,
+    sort: string,
+  ): Promise<string> {
+    const forum = await this.resolveForum(unresolved);
+    const form = await getFilterForm(forum);
+    const chosen = this.getChosen(form, filters);
+
+    const url = absoluteUrl(forum.path);
+    const isPlain = Object.keys(filters.filters ?? {}).length === 0;
+    if (isPlain || !form.action) {
+      const query = formEncode(filterQuery(form, chosen, sort));
+      return makeRequest({ url: `${url}?${query}`, method: "GET" });
+    }
+
+    // Sent the way the site's own form does it, so that every filter works like it does there
+    return makeRequest(
+      {
+        url: form.action,
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: formEncode(fillForm(form, chosen, sort)),
+      },
+      `${url}filters`,
+    );
+  }
+
+  private async searchByTitle(
+    title: string,
+    filters: SearchMetadata,
+    sortingOption: SortingOption | undefined,
+  ): Promise<string> {
+    const searchUrl = `${this.site.domain}/search/?type=post`;
+    const searchPage = await makeRequest({ url: searchUrl, method: "GET" });
+    const order = SEARCH_SORTS.find(({ id }) => id === sortingOption?.id)?.id ?? "relevance";
+
+    const forums = await Promise.all(
+      this.getForums(filters).map((forum) => this.resolveForum(forum)),
+    );
+    const form = await getFilterForm(forums[0] ?? this.site.forums[0]);
+
+    const fields: [string, string][] = [
+      ["keywords", title],
+      ["c[title_only]", "1"],
+      ["search_type", "post"],
+      ["grouped", "1"],
+      ["order", order],
+      ...forums.flatMap(({ node }): [string, string][] => (node ? [["c[nodes][]", node]] : [])),
+      ["c[child_nodes]", "1"],
+      ...toSearchFields(
+        form,
+        this.getChosen(form, filters),
+        parseFilterForm(searchPage, "c[title_only]"),
+      ),
+      ["_xfToken", parseSearchToken(searchPage)],
+    ];
+    return makeRequest(
+      {
+        url: `${this.site.domain}/search/search`,
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: formEncode(fields),
+      },
+      searchUrl,
+    );
   }
 
   // A forum without a node has a pattern as its path, which is looked up on the front page

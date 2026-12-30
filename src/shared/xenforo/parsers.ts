@@ -1,7 +1,7 @@
 import { ContentRating, type MangaInfo, type TagSection } from "@paperback/types";
 import * as cheerio from "cheerio";
 
-import { absoluteUrl, cleanText, fallbackCover, getSite, toAuthorId, toId } from "../site";
+import { absoluteUrl, cleanText, fallbackCover, getSite, encodeId, toId } from "../site";
 import { nodeToXhtml, toDocument } from "../xhtml";
 import { getShowSpoilers } from "./forms";
 import type { ParsedCategory, ParsedThread, ParsedThreadmark } from "./models";
@@ -170,7 +170,7 @@ export function parseMangaDetails(body: string): MangaInfo {
             title: "Author",
             items: [
               {
-                id: toAuthorId(author),
+                id: encodeId(author),
                 staff: {
                   title: author,
                   subtitle: "More by this author",

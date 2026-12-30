@@ -23,6 +23,7 @@ The repository keeps its first name, because renaming it would break that addres
 - Sidestories, appendices and routes open from a story's page as separate titles.
 - Tap the author on a story's page to see their other stories.
 - Paste a link into the search to open that story.
+- The search filters and sort orders of the forums are read from the forums themselves.
 - Logging in is optional and happens on the site's own page.
 
 ## Development

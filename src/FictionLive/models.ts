@@ -18,6 +18,13 @@ export const STATUSES = [
   { id: "hiatus", title: "Hiatus" },
 ];
 
+export const INTERACTIONS = [
+  { id: "none", title: "None" },
+  { id: "light", title: "Light" },
+  { id: "medium", title: "Medium" },
+  { id: "heavy", title: "Heavy" },
+];
+
 export const LENGTHS = ["Any", "Short", "Medium", "Long", "Epic"].map((id) => ({ id, title: id }));
 
 export const SORTS = [
@@ -55,6 +62,7 @@ export interface SearchMetadata extends JSONObject {
   ratings?: string[];
   statuses?: string[];
   length?: string;
+  interactions?: string[];
 }
 
 // The parts of the site's data that are used. Nearly everything in it can be missing.
@@ -76,6 +84,7 @@ export interface StoryNode {
   w?: number;
   likeCount?: number;
   rInput?: string;
+  rInteract?: string;
   isLive?: boolean;
   /** The moments that chapters start at */
   bm?: { id: string; title: string; ct: number }[];

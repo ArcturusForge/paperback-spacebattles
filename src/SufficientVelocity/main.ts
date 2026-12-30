@@ -7,8 +7,20 @@ export const SufficientVelocity = new XenForoExtension({
   name: "Sufficient Velocity",
   domain: "https://forums.sufficientvelocity.com",
   forums: [
-    { id: "stories", title: "Stories", path: "/forums/user-fiction.2/", node: "2" },
-    { id: "quests", title: "Quests", path: "/forums/quests.29/", node: "29" },
+    {
+      id: "stories",
+      section: "stories",
+      title: "Stories",
+      path: "/forums/user-fiction.2/",
+      node: "2",
+    },
+    {
+      id: "quests",
+      section: "quests",
+      title: "Quests",
+      path: "/forums/quests.29/",
+      node: "29",
+    },
   ],
   sections: [
     {
@@ -67,5 +79,4 @@ export const SufficientVelocity = new XenForoExtension({
   ],
   cookiePrefix: "xen_",
   readerPostsPerPage: 10,
-  extendedFilters: true,
 });

@@ -24,12 +24,13 @@ import {
   makeRequest,
   rateLimiter,
 } from "../shared/network";
-import { fallbackCover, formEncode, fromAuthorId, setSite, toAuthorId } from "../shared/site";
+import { fallbackCover, formEncode, decodeId, setSite, encodeId } from "../shared/site";
 import { toDocument } from "../shared/xhtml";
 import { getRatings, SearchForm, SettingsForm } from "./forms";
 import {
   DISCOVER_SECTIONS,
   DOMAIN,
+  INTERACTIONS,
   SORTS,
   STATUSES,
   type Chunk,
@@ -143,8 +144,8 @@ export class FictionLiveExtension implements ExtensionImpl<typeof pbconfig> {
     const storyId = title.match(/fiction\.live\/[^/\s]+\/[^/\s]*\/([A-Za-z0-9_-]+)/i)?.[1];
     if (storyId) return { items: [this.toItem(await this.getStory(storyId))] };
 
-    const author = fromAuthorId(query.metadata?.author ?? "");
-    if (author) return { items: await this.getStoriesByAuthor(author, title) };
+    const author = decodeId(query.metadata?.author ?? "");
+    if (author) return { items: await this.getStoriesByAuthor(author, title, query.metadata) };
 
     const sort = SORTS.find(({ id }) => id === sortingOption?.id)?.id ?? "hot";
     return this.getBoard(sort, metadata, query.metadata, title);
@@ -188,7 +189,7 @@ export class FictionLiveExtension implements ExtensionImpl<typeof pbconfig> {
             id: "author",
             title: "Author",
             items: parseAuthors(story).map((name) => ({
-              id: toAuthorId(name),
+              id: encodeId(name),
               staff: { title: name, subtitle: "More by this author", imageUrl: fallbackCover() },
             })),
           },
@@ -292,7 +293,7 @@ export class FictionLiveExtension implements ExtensionImpl<typeof pbconfig> {
         `storyStatus[${id}]`,
         "true",
       ]),
-      ...["none", "light", "medium", "heavy"].map((id): [string, string] => [
+      ...(filters?.interactions ?? INTERACTIONS.map(({ id }) => id)).map((id): [string, string] => [
         `rInteract[${id}]`,
         "true",
       ]),
@@ -320,7 +321,11 @@ export class FictionLiveExtension implements ExtensionImpl<typeof pbconfig> {
     };
   }
 
-  private async getStoriesByAuthor(author: string, title: string): Promise<SearchResultItem[]> {
+  private async getStoriesByAuthor(
+    author: string,
+    title: string,
+    filters: SearchMetadata | undefined,
+  ): Promise<SearchResultItem[]> {
     const profile = await makeRequest({
       url: `${DOMAIN}/api/user/${encodeURIComponent(author)}`,
       method: "GET",
@@ -338,8 +343,17 @@ export class FictionLiveExtension implements ExtensionImpl<typeof pbconfig> {
     );
     const stories = Array.isArray(data) ? data : (data.stories ?? []);
 
+    const matches = (chosen: string[] | undefined, value: string | undefined): boolean =>
+      !chosen || !value || chosen.includes(value);
+
     return stories
       .filter((story) => story._id && (!story.nt || story.nt === "story"))
+      .filter(
+        (story) =>
+          matches(filters?.ratings, story.contentRating) &&
+          matches(filters?.statuses, story.storyStatus) &&
+          matches(filters?.interactions, story.rInteract),
+      )
       .map((story) => this.toItem(story))
       .filter((item) => item.title.toLowerCase().includes(title.toLowerCase()));
   }

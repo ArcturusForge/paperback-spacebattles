@@ -7,8 +7,20 @@ export const SpaceBattles = new XenForoExtension({
   name: "SpaceBattles",
   domain: "https://forums.spacebattles.com",
   forums: [
-    { id: "stories", title: "Stories", path: "/forums/creative-writing.18/", node: "18" },
-    { id: "quests", title: "Quests", path: "/forums/quests.240/", node: "240" },
+    {
+      id: "stories",
+      section: "stories",
+      title: "Stories",
+      path: "/forums/creative-writing.18/",
+      node: "18",
+    },
+    {
+      id: "quests",
+      section: "quests",
+      title: "Quests",
+      path: "/forums/quests.240/",
+      node: "240",
+    },
   ],
   sections: [
     {
@@ -75,5 +87,4 @@ export const SpaceBattles = new XenForoExtension({
   ],
   cookiePrefix: "xf_",
   readerPostsPerPage: 10,
-  extendedFilters: true,
 });

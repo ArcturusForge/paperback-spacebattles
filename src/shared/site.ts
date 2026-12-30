@@ -35,15 +35,15 @@ export const cleanText = (text: string): string => text.replace(/\s+/g, " ").tri
 export const toId = (text: string): string =>
   encodeURIComponent(text.toLowerCase().replace(/\s+/g, "-")).replace(/[^a-z0-9%.-]/gi, "") || "tag";
 
-// The author on a title page is both an ID and the text that Paperback puts into the search form, so
-// names with spaces have to be written differently there and turned back when they are used.
-export const toAuthorId = (name: string): string =>
+// For text that has to come back from an ID unchanged. The author on a title page is one: Paperback
+// puts that ID into the search form.
+export const encodeId = (name: string): string =>
   encodeURIComponent(name).replace(
     /[^A-Za-z0-9%._-]/g,
     (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
   );
 
-export function fromAuthorId(id: string): string {
+export function decodeId(id: string): string {
   try {
     return decodeURIComponent(id).trim();
   } catch {

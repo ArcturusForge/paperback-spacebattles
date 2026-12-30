@@ -7,10 +7,39 @@ export const QuestionableQuesting = new XenForoExtension({
   name: "Questionable Questing",
   domain: "https://forum.questionablequesting.com",
   forums: [
-    { id: "stories", title: "Stories", path: "/forums/creative-writing.19/", node: "19" },
-    { id: "quests", title: "Quests", path: "/forums/questing.20/", node: "20" },
-    { id: "nsfw-stories", title: "NSFW Stories", path: "/forums/nsfw-creative-writing.29/", node: "29", membersOnly: true },
-    { id: "nsfw-quests", title: "NSFW Quests", path: "/forums/nsfw-quest", membersOnly: true },
+    {
+      id: "stories",
+      section: "stories",
+      rating: "sfw",
+      title: "Stories",
+      path: "/forums/creative-writing.19/",
+      node: "19",
+    },
+    {
+      id: "quests",
+      section: "quests",
+      rating: "sfw",
+      title: "Quests",
+      path: "/forums/questing.20/",
+      node: "20",
+    },
+    {
+      id: "nsfw-stories",
+      section: "stories",
+      rating: "nsfw",
+      title: "NSFW Stories",
+      path: "/forums/nsfw-creative-writing.29/",
+      node: "29",
+      membersOnly: true,
+    },
+    {
+      id: "nsfw-quests",
+      section: "quests",
+      rating: "nsfw",
+      title: "NSFW Quests",
+      path: "/forums/nsfw-quest",
+      membersOnly: true,
+    },
   ],
   sections: [
     {
@@ -76,5 +105,4 @@ export const QuestionableQuesting = new XenForoExtension({
   ],
   cookiePrefix: "xf_",
   readerPostsPerPage: 30,
-  extendedFilters: false,
 });

@@ -7,7 +7,7 @@ import {
   type Response,
 } from "@paperback/types";
 
-import { getSite } from "./site";
+import { absoluteUrl, getSite } from "./site";
 
 export const rateLimiter = new BasicRateLimiter("rateLimiter", {
   numberOfRequests: 2,
@@ -71,13 +71,21 @@ export async function makeRequest(request: Request, challengeUrl?: string): Prom
     });
   }
 
+  // Normally the app follows these by itself
+  const location = Object.entries(response.headers).find(
+    ([name]) => name.toLowerCase() === "location",
+  )?.[1];
+  if (response.status >= 300 && response.status < 400 && location) {
+    return makeRequest({ url: absoluteUrl(location), method: "GET" });
+  }
+
+  const reason = body
+    .match(/<div class="blockMessage[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1]
+    ?.replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
   if (response.status === 401 || response.status === 403) {
-    const reason = body
-      .match(/<div class="blockMessage[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1]
-      ?.replace(/<[^>]*>/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 200);
     throw new HttpError(
       response.status,
       `${site} didn't allow this page${reason ? ` ("${reason}")` : ""}. It may need an account: log in from this extension's settings.`,
@@ -89,7 +97,7 @@ export async function makeRequest(request: Request, challengeUrl?: string): Prom
   if (response.status < 200 || response.status >= 300) {
     throw new HttpError(
       response.status,
-      `Request to ${request.url} failed with status ${response.status}`,
+      `Request to ${request.url} failed with status ${response.status}${reason ? ` ("${reason}")` : ""}`,
     );
   }
 

@@ -9,8 +9,8 @@ import {
   type FormSectionElement,
 } from "@paperback/types";
 
-import { fromAuthorId } from "../shared/site";
-import { LENGTHS, RATINGS, STATUSES, type SearchMetadata } from "./models";
+import { decodeId } from "../shared/site";
+import { INTERACTIONS, LENGTHS, RATINGS, STATUSES, type SearchMetadata } from "./models";
 
 const getToggle = (id: string): boolean => (Application.getState(id) as boolean | undefined) ?? true;
 
@@ -80,7 +80,7 @@ export class SearchForm extends AdvancedSearchForm {
   constructor(metadata: SearchMetadata | undefined) {
     super();
     this.values = { ...metadata };
-    if (this.values.author) this.values.author = fromAuthorId(this.values.author);
+    if (this.values.author) this.values.author = decodeId(this.values.author);
   }
 
   override getSections(): FormSectionElement<unknown>[] {
@@ -88,7 +88,7 @@ export class SearchForm extends AdvancedSearchForm {
       Section(
         {
           id: "author",
-          footer: "An exact username, including capitals. The filters below don't apply to it.",
+          footer: "An exact username, including capitals. Length doesn't apply to it.",
         },
         [
           // The author on a title page fills in this row, which it finds by its ID
@@ -123,6 +123,18 @@ export class SearchForm extends AdvancedSearchForm {
           maxItemCount: STATUSES.length,
           onValueChange: closureSelector(this, "statuses", async (value: string[]) => {
             this.values.statuses = value;
+            this.reloadForm();
+          }),
+        }),
+        SelectRow("interactions", {
+          title: "Reader Input",
+          layout: "list",
+          value: this.values.interactions ?? INTERACTIONS.map(({ id }) => id),
+          items: INTERACTIONS,
+          minItemCount: 1,
+          maxItemCount: INTERACTIONS.length,
+          onValueChange: closureSelector(this, "interactions", async (value: string[]) => {
+            this.values.interactions = value;
             this.reloadForm();
           }),
         }),
