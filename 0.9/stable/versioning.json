@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-30T17:35:58.159Z",
+  "buildTime": "2026-12-30T17:51:12.648Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.95",
     "types": "1.0.0-alpha.95"
@@ -12,7 +12,7 @@
     {
       "name": "Fiction.live",
       "description": "Extension that pulls interactive stories from fiction.live.",
-      "version": "1.0.0-alpha.4",
+      "version": "1.0.0-alpha.5",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "ADULT",
@@ -35,7 +35,7 @@
     {
       "name": "Questionable Questing",
       "description": "Extension that pulls stories and quests from forum.questionablequesting.com.",
-      "version": "1.0.0-alpha.3",
+      "version": "1.0.0-alpha.4",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "ADULT",
@@ -58,7 +58,7 @@
     {
       "name": "SpaceBattles",
       "description": "Extension that pulls stories and quests from forums.spacebattles.com.",
-      "version": "1.0.0-alpha.8",
+      "version": "1.0.0-alpha.9",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "SAFE",
@@ -81,7 +81,7 @@
     {
       "name": "Sufficient Velocity",
       "description": "Extension that pulls stories and quests from forums.sufficientvelocity.com.",
-      "version": "1.0.0-alpha.3",
+      "version": "1.0.0-alpha.4",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
