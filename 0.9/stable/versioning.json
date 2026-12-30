@@ -1,18 +1,64 @@
 {
-  "buildTime": "2026-12-30T01:08:09.613Z",
+  "buildTime": "2026-12-30T03:57:28.517Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.95",
     "types": "1.0.0-alpha.95"
   },
   "repository": {
-    "name": "SpaceBattles for Paperback",
-    "description": "Read SpaceBattles stories and quests in Paperback 0.9."
+    "name": "ArcturusForge Extensions",
+    "description": "Text stories in Paperback 0.9, from SpaceBattles, Sufficient Velocity, Questionable Questing and Fiction.live."
   },
   "sources": [
     {
+      "name": "Fiction.live",
+      "description": "Extension that pulls interactive stories from fiction.live.",
+      "version": "1.0.0-alpha.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "ADULT",
+      "capabilities": [
+        1,
+        16,
+        4,
+        64,
+        32
+      ],
+      "badges": [],
+      "developers": [
+        {
+          "name": "ArcturusForge",
+          "github": "https://github.com/ArcturusForge"
+        }
+      ],
+      "id": "FictionLive"
+    },
+    {
+      "name": "Questionable Questing",
+      "description": "Extension that pulls stories and quests from forum.questionablequesting.com.",
+      "version": "1.0.0-alpha.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "ADULT",
+      "capabilities": [
+        1,
+        16,
+        4,
+        64,
+        32
+      ],
+      "badges": [],
+      "developers": [
+        {
+          "name": "ArcturusForge",
+          "github": "https://github.com/ArcturusForge"
+        }
+      ],
+      "id": "QuestionableQuesting"
+    },
+    {
       "name": "SpaceBattles",
       "description": "Extension that pulls stories and quests from forums.spacebattles.com.",
-      "version": "1.0.0-alpha.5",
+      "version": "1.0.0-alpha.6",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "SAFE",
@@ -31,6 +77,29 @@
         }
       ],
       "id": "SpaceBattles"
+    },
+    {
+      "name": "Sufficient Velocity",
+      "description": "Extension that pulls stories and quests from forums.sufficientvelocity.com.",
+      "version": "1.0.0-alpha.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        1,
+        16,
+        4,
+        64,
+        32
+      ],
+      "badges": [],
+      "developers": [
+        {
+          "name": "ArcturusForge",
+          "github": "https://github.com/ArcturusForge"
+        }
+      ],
+      "id": "SufficientVelocity"
     }
   ]
 }
