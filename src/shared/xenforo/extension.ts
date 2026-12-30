@@ -1,4 +1,5 @@
 import {
+  ContentRating,
   DiscoverSectionType,
   type AdvancedSearchForm,
   type Chapter,
@@ -50,6 +51,7 @@ import {
   SEARCH_SORTS,
   THREADMARKS_PER_PAGE,
   type Forum,
+  type ListKind,
   type PageMetadata,
   type ParsedThread,
   type ParsedThreadmark,
@@ -143,6 +145,7 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
         items: this.site.tags.map((tag) => ({
           type: "genresCarouselItem",
           name: tag,
+          contentRating: ContentRating.EVERYONE,
           searchQuery: { title: "", metadata: { tags: tag } },
         })),
       };
@@ -154,10 +157,13 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
     const url =
       metadata?.urls[0] ??
       `${absoluteUrl((await this.resolveForum(this.getForum(config.forum))).path)}?${config.query}`;
-    const { items, nextUrl } = parseThreadList(await makeRequest({ url, method: "GET" }));
+    const { items, nextUrl } = parseThreadList(
+      await makeRequest({ url, method: "GET" }),
+      this.getForum(config.forum).rating ?? "sfw",
+    );
 
     return {
-      items: items.map(({ mangaId, title, imageUrl, subtitle }) => ({
+      items: items.map(({ mangaId, title, imageUrl, subtitle, contentRating }) => ({
         type:
           section.type === DiscoverSectionType.prominentCarousel
             ? "prominentCarouselItem"
@@ -166,6 +172,7 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
         title,
         imageUrl,
         subtitle,
+        contentRating,
       })),
       metadata: nextUrl ? { urls: [nextUrl] } : undefined,
     };
@@ -200,25 +207,38 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
       const { mangaInfo } = await this.getMangaDetails(threadId);
       return {
         items: [
-          { mangaId: threadId, title: mangaInfo.primaryTitle, imageUrl: mangaInfo.thumbnailUrl },
+          {
+            mangaId: threadId,
+            title: mangaInfo.primaryTitle,
+            imageUrl: mangaInfo.thumbnailUrl,
+            contentRating: mangaInfo.contentRating,
+          },
         ],
       };
     }
 
     const author = decodeId(filters.author ?? "");
+    const forums = this.getForums(filters);
+    const searchKind: ListKind = forums.some(({ rating }) => rating === "nsfw") ? "mixed" : "sfw";
+    let kinds: ListKind[];
     let pages: string[];
     if (metadata) {
+      kinds = metadata.urls.map((url) =>
+        url.includes("/forums/nsfw-") ? "nsfw" : url.includes("/forums/") ? "sfw" : searchKind,
+      );
       pages = await Promise.all(metadata.urls.map((url) => makeRequest({ url, method: "GET" })));
     } else if (title) {
+      kinds = [searchKind];
       pages = [await this.searchByTitle(title, filters, sortingOption)];
     } else {
       const sort = sortingOption ? decodeId(sortingOption.id) : DEFAULT_SORT;
+      kinds = forums.map(({ rating }) => rating ?? "sfw");
       pages = await Promise.all(
-        this.getForums(filters).map((forum) => this.browseForum(forum, filters, sort)),
+        forums.map((forum) => this.browseForum(forum, filters, sort)),
       );
     }
 
-    const lists = pages.map(parseThreadList);
+    const lists = pages.map((page, i) => parseThreadList(page, kinds[i] ?? searchKind));
     const found = interleave(lists.map(({ items }) => items));
 
     // The site ignores the author when it doesn't know the name, and lists everything instead
@@ -233,11 +253,12 @@ export class XenForoExtension implements ExtensionImpl<Capabilities> {
 
     const urls = lists.flatMap(({ nextUrl }) => nextUrl ?? []);
     return {
-      items: items.map(({ mangaId, title, imageUrl, subtitle }) => ({
+      items: items.map(({ mangaId, title, imageUrl, subtitle, contentRating }) => ({
         mangaId,
         title,
         imageUrl,
         subtitle,
+        contentRating,
       })),
       metadata: urls.length > 0 ? { urls } : undefined,
     };

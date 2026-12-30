@@ -26,7 +26,7 @@ import {
 } from "../shared/network";
 import { fallbackCover, formEncode, decodeId, setSite, encodeId } from "../shared/site";
 import { toDocument } from "../shared/xhtml";
-import { getLabelRatings, getRatings, SearchForm, SettingsForm } from "./forms";
+import { getRatings, SearchForm, SettingsForm } from "./forms";
 import {
   DISCOVER_SECTIONS,
   DOMAIN,
@@ -270,7 +270,7 @@ export class FictionLiveExtension implements ExtensionImpl<typeof pbconfig> {
       title: parseTitle(story),
       imageUrl: parseCover(story),
       subtitle: story.isLive ? "Live now" : words || undefined,
-      contentRating: getLabelRatings() ? parseRating(story) : undefined,
+      contentRating: parseRating(story),
     };
   }
 

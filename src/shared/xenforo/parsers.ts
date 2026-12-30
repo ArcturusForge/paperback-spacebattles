@@ -5,7 +5,7 @@ import { absoluteUrl, cleanText, fallbackCover, getSite, encodeId, toId } from "
 import { nodeToXhtml, toDocument } from "../xhtml";
 import { markCover } from "./covers";
 import { getShowSpoilers } from "./forms";
-import type { ParsedCategory, ParsedThread, ParsedThreadmark } from "./models";
+import type { ListKind, ParsedCategory, ParsedThread, ParsedThreadmark } from "./models";
 
 function imageUrl(image: { attr(name: string): string | undefined }): string {
   const candidates = [
@@ -27,23 +27,28 @@ function parseNextPage($: cheerio.CheerioAPI): string | undefined {
 
 // Reads forum lists, the library, and search results. They use different layouts, but all of
 // them link each title to its thread.
-export function parseThreadList(body: string): {
+export function parseThreadList(
+  body: string,
+  kind: ListKind,
+): {
   items: ParsedThread[];
   nextUrl?: string;
 } {
   const $ = cheerio.load(body);
-  const items = new Map<string, ParsedThread>();
 
+  // A row can link to its story several times, such as with page numbers or a count, so the longest
+  // text is used. Members get links to the first unread post.
+  const links = new Map<string, { title: string; score: number; row: ReturnType<typeof $> }>();
   for (const element of $('a[href*="/threads/"]').toArray()) {
     const link = $(element);
     const isResult = link.closest(".contentRow-title").length > 0;
     const id = (link.attr("href") ?? "").match(
       isResult
-        ? /\/threads\/(?:[^/?#]*\.)?(\d+)\/?(?:(?:page-\d+)?(?:#?post-\d+)?)?$/
-        : /\/threads\/(?:[^/?#]*\.)?(\d+)\/?$/,
+        ? /\/threads\/(?:[^/?#]*\.)?(\d+)\/?(?:unread|(?:page-\d+)?(?:#?post-\d+)?)?(?:\?[^#]*)?$/
+        : /\/threads\/(?:[^/?#]*\.)?(\d+)\/?(?:unread)?(?:\?[^#]*)?$/,
     )?.[1];
     const title = cleanText(link.text());
-    if (!id || !title || items.has(id)) continue;
+    if (!id || !title) continue;
 
     const row = link.closest(".structItem, .contentRow, .block-row");
     if (
@@ -54,6 +59,16 @@ export function parseThreadList(body: string): {
       continue;
     }
 
+    const isTitle =
+      link.attr("data-tp-primary") === "on" || link.attr("data-preview-url") !== undefined;
+    const score = title.length + (isTitle ? 1000 : 0);
+    if (score > (links.get(id)?.score ?? 0)) {
+      links.set(id, { title, score, row });
+    }
+  }
+
+  const items: ParsedThread[] = [];
+  for (const [id, { title, row }] of links) {
     const stats: string[] = [];
     for (const pair of row.find("dl").toArray()) {
       const name = cleanText($("dt", pair).first().text()).replace(/:$/, "");
@@ -64,7 +79,13 @@ export function parseThreadList(body: string): {
       }
     }
 
-    items.set(id, {
+    // Paperback blurs the covers of stories without a rating
+    const labels = cleanText(row.find(".label").text());
+    const forum = row.find('a[href*="/forums/"]').first().attr("href");
+    const isNsfw =
+      kind === "nsfw" || (kind === "mixed" && (!forum || forum.includes("/forums/nsfw-")));
+
+    items.push({
       mangaId: id,
       title,
       // Rows also hold award icons, so not every image is a cover
@@ -76,10 +97,22 @@ export function parseThreadList(body: string): {
       ),
       subtitle: stats.slice(0, 2).join(" · ") || undefined,
       author: row.attr("data-author"),
+      contentRating: isNsfw ? ContentRating.ADULT : parseRating(labels, []),
     });
   }
 
-  return { items: [...items.values()], nextUrl: parseNextPage($) };
+  return { items, nextUrl: parseNextPage($) };
+}
+
+function parseRating(labels: string, tags: string[]): ContentRating {
+  if (/\bnsfw\b/i.test(labels)) return ContentRating.ADULT;
+  if (
+    /\bmature\b/i.test(labels) ||
+    tags.some((tag) => /\b(gore|sex|sexual|nsfw|lewd|smut)\b/i.test(tag))
+  ) {
+    return ContentRating.MATURE;
+  }
+  return ContentRating.EVERYONE;
 }
 
 export function parseSearchToken(body: string): string {
@@ -152,15 +185,10 @@ export function parseMangaDetails(body: string): MangaInfo {
   }
   const tags = [...tagGroups.values()].flatMap((group) => group.tags.map((tag) => tag.title));
 
-  let contentRating = ContentRating.EVERYONE;
-  if (/\bnsfw\b/i.test(labels) || $('.p-breadcrumbs a[href*="/forums/nsfw-"]').length > 0) {
-    contentRating = ContentRating.ADULT;
-  } else if (
-    /\bmature\b/i.test(labels) ||
-    tags.some((tag) => /\b(gore|sex|sexual|nsfw|lewd|smut)\b/i.test(tag))
-  ) {
-    contentRating = ContentRating.MATURE;
-  }
+  const contentRating =
+    $('.p-breadcrumbs a[href*="/forums/nsfw-"]').length > 0
+      ? ContentRating.ADULT
+      : parseRating(labels, tags);
 
   return {
     primaryTitle,

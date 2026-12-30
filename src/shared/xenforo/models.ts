@@ -1,4 +1,4 @@
-import type { DiscoverSection, JSONObject } from "@paperback/types";
+import type { ContentRating, DiscoverSection, JSONObject } from "@paperback/types";
 
 import { getSite, type Site } from "../site";
 
@@ -74,7 +74,11 @@ export type ParsedThread = {
   imageUrl: string;
   subtitle?: string;
   author?: string;
+  contentRating: ContentRating;
 };
+
+/** Whether a list is from an NSFW forum, or can have stories from both kinds */
+export type ListKind = "sfw" | "nsfw" | "mixed";
 
 export type ParsedCategory = { id: string; name: string; url: string };
 
