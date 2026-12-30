@@ -20,6 +20,7 @@ const getInputStyle = (id: string, oldSwitch: string): string =>
 
 export const getVoteStyle = (): string => getInputStyle("voteStyle", "showVotes");
 export const getReaderPostStyle = (): string => getInputStyle("readerPostStyle", "showReaderPosts");
+export const getSplitUpdates = (): boolean => getToggle("splitUpdates");
 export const getShowSpoilers = (): boolean => getToggle("showSpoilers");
 
 export function getRatings(): string[] {
@@ -50,6 +51,15 @@ export class SettingsForm extends Form {
             }),
           }),
         ],
+      ),
+      Section(
+        {
+          id: "updates",
+          header: "Updates",
+          footer:
+            "The newest chapter of a story keeps growing until the author starts another one. With this on, text that is added after you opened it is listed as a new entry, so that you don't miss it.",
+        },
+        [this.toggle("splitUpdates", "List New Text Separately", "For the newest chapter of a story")],
       ),
       Section(
         {

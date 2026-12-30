@@ -106,6 +106,8 @@ export interface Route {
 
 /** One post of a story */
 export interface Chunk {
+  /** The moment it was posted, which is different for every post of a story */
+  ct?: number;
   nt?: string;
   /** Title, for a post that starts a chapter */
   t?: string;

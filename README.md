@@ -21,6 +21,7 @@ The repository keeps its first name, because renaming it would break that addres
 
 - Threadmarks, or chapter marks on Fiction.live, become chapters. Replies and signatures are left out.
 - Sidestories, appendices and routes open from a story's page as separate titles.
+- On Fiction.live, text that is added to a chapter after you opened it is listed as a new entry.
 - Tap the author on a story's page to see their other stories.
 - Paste a link into the search to open that story.
 - The search filters and sort orders of the forums are read from the forums themselves.

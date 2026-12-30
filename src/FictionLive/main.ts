@@ -51,6 +51,7 @@ import {
   type ChapterRange,
 } from "./parsers";
 import type pbconfig from "./pbconfig";
+import { getEntry, markOpened, parseEntryId, splitChapter } from "./updates";
 
 // Appendices and routes are titles of their own, such as "abc@routes" for the routes of story abc.
 // Paperback can't group chapters, but it can link titles to each other.
@@ -201,7 +202,7 @@ export class FictionLiveExtension implements ExtensionImpl<typeof pbconfig> {
   async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
     const { storyId, view } = parseMangaId(sourceManga.mangaId);
 
-    let chapters: Pick<ChapterRange, "id" | "title" | "date">[];
+    let chapters: (Pick<ChapterRange, "id" | "title" | "date"> & { number?: number })[];
     if (view === "routes") {
       const routes = parseJson<Route[]>(
         await makeRequest({ url: `${DOMAIN}/api/anonkun/routes/${storyId}/`, method: "GET" }),
@@ -210,14 +211,26 @@ export class FictionLiveExtension implements ExtensionImpl<typeof pbconfig> {
       chapters = routes.map(({ _id, t }, i) => ({ id: _id, title: t?.trim() || `Route ${i + 1}` }));
     } else {
       const story = await this.getStory(storyId);
-      chapters = view === "appendix" ? parseAppendices(story) : parseChapters(story);
+      if (view === "appendix") {
+        chapters = parseAppendices(story);
+      } else {
+        chapters = [];
+        const ranges = parseChapters(story);
+        for (const [i, range] of ranges.entries()) {
+          const entries = await splitChapter(range, i === ranges.length - 1, (start, end) =>
+            this.getChunks(storyId, start, end),
+          );
+          // Numbered 7, 7.01, 7.02, so that the next chapter is still 8
+          chapters.push(...entries.map((entry, n) => ({ ...entry, number: Number((i + 1 + n / 100).toFixed(2)) })));
+        }
+      }
     }
 
-    return chapters.map(({ id, title, date }, i) => ({
+    return chapters.map(({ id, title, date, number }, i) => ({
       chapterId: id,
       sourceManga,
       langCode: "en",
-      chapNum: i + 1,
+      chapNum: number ?? i + 1,
       volume: 0,
       title,
       publishDate: date ? new Date(date) : undefined,
@@ -230,9 +243,10 @@ export class FictionLiveExtension implements ExtensionImpl<typeof pbconfig> {
     const mangaId = chapter.sourceManga.mangaId;
     const { storyId, view } = parseMangaId(mangaId);
 
-    let url: string;
+    let chunks: Chunk[];
     if (view === "routes") {
-      url = `${DOMAIN}/api/anonkun/route/${chapterId}/chapters`;
+      const url = `${DOMAIN}/api/anonkun/route/${chapterId}/chapters`;
+      chunks = parseJson<Chunk[]>(await makeRequest({ url, method: "GET" }), "route");
     } else {
       // Where a chapter ends changes when the author starts the next one, so it is looked up again
       const story = parseJson<StoryNode>(
@@ -240,12 +254,15 @@ export class FictionLiveExtension implements ExtensionImpl<typeof pbconfig> {
         "story",
       );
       const ranges = view === "appendix" ? parseAppendices(story) : parseChapters(story);
-      const range = ranges.find(({ id }) => id === chapterId);
+      const { chapterId: rangeId, entry } = parseEntryId(chapterId);
+      const chapterRange = ranges.find(({ id }) => id === rangeId);
+      const range =
+        chapterRange && view === "main" ? getEntry(chapterRange, entry) : chapterRange;
       if (!range) throw new Error("This chapter no longer exists. Refresh the story.");
-      url = `${DOMAIN}/api/anonkun/chapters/${storyId}/${range.start}/${range.end}`;
+      chunks = await this.getChunks(storyId, range.start, range.end);
+      if (view === "main" && chapterRange === ranges.at(-1)) markOpened(rangeId, entry, chunks);
     }
 
-    const chunks = parseJson<Chunk[]>(await makeRequest({ url, method: "GET" }), "chapter");
     const content = parseChunks(chunks, view === "appendix");
 
     return {
@@ -254,6 +271,11 @@ export class FictionLiveExtension implements ExtensionImpl<typeof pbconfig> {
       type: "html",
       html: toDocument(content || "<p><em>This chapter has no text yet.</em></p>", chapter.title),
     };
+  }
+
+  private async getChunks(storyId: string, start: string, end: string): Promise<Chunk[]> {
+    const url = `${DOMAIN}/api/anonkun/chapters/${storyId}/${start}/${end}`;
+    return parseJson<Chunk[]>(await makeRequest({ url, method: "GET" }), "chapter");
   }
 
   private async getStory(storyId: string): Promise<StoryNode> {
