@@ -30,12 +30,15 @@ export function parseList(body: string, page: number): { stories: ListedStory[];
 
   for (const element of links.toArray()) {
     const link = $(element);
-    const id = (link.attr("href") ?? "").match(/^(?:https?:\/\/[^/]+)?\/fiction\/(\d+)(?:\/[^/]*)?\/?$/)?.[1];
+    // The number and name, such as 107917/sky-pride
+    const id = (link.attr("href") ?? "").match(
+      /^(?:https?:\/\/[^/]+)?\/fiction\/(\d+(?:\/[^/?#]+)?)\/?$/,
+    )?.[1];
     const title = cleanText(link.text());
     if (!id || !title || stories.has(id)) continue;
 
     // Covers have the number of their story in their address
-    const image = $(`img[src*="/${id}-"]`).first().attr("src");
+    const image = $(`img[src*="/${id.split("/")[0]}-"]`).first().attr("src");
     const row = link.closest(".fiction-list-item");
     const chapters = cleanText(row.text()).match(/([\d,]+) Chapters/i)?.[1];
     stories.set(id, {
@@ -185,17 +188,19 @@ export interface ParsedChapter {
 }
 
 export function parseChapters(body: string): ParsedChapter[] {
-  const chapters = parsePageData<SiteChapter>(body, "chapters").filter(({ subscriptionTiers }) =>
-    Array.isArray(subscriptionTiers) ? subscriptionTiers.length === 0 : !subscriptionTiers,
+  const chapters = parsePageData<SiteChapter>(body, "chapters").filter(
+    ({ url, subscriptionTiers }) =>
+      url &&
+      (Array.isArray(subscriptionTiers) ? subscriptionTiers.length === 0 : !subscriptionTiers),
   );
 
   if (chapters.length === 0) {
     const $ = cheerio.load(body);
     for (const row of $("table#chapters tbody tr").toArray()) {
       const link = $("a", row).first();
-      const id = Number(link.attr("href")?.match(/\/chapter\/(\d+)/)?.[1]);
+      const url = link.attr("href");
       const date = $("time", row).first().attr("datetime");
-      if (id) chapters.push({ id, title: link.text(), date });
+      if (url) chapters.push({ url, title: link.text(), date });
     }
   }
 
@@ -205,13 +210,14 @@ export function parseChapters(body: string): ParsedChapter[] {
   const lastFiled = chapters.findLastIndex(({ volumeId }) => numbers.has(volumeId ?? 0));
 
   let volume = 1;
-  return chapters.map(({ id, title, date, volumeId }, i) => {
+  return chapters.map(({ url, title, date, volumeId }, i) => {
     // A notice between two chapters often has no volume, and stays with the chapter before it. New
     // chapters at the end are not in a volume yet.
     volume = i > lastFiled ? volumes.length + 1 : (numbers.get(volumeId ?? 0) ?? volume);
     const published = date ? new Date(date) : undefined;
     return {
-      id: String(id),
+      // Such as fiction/107917/sky-pride/chapter/2113501/chapter-1
+      id: url.replace(/^\/+|\/+$/g, ""),
       title: cleanText(title),
       volume: volumes.length > 0 ? volume : undefined,
       date: published && !Number.isNaN(published.getTime()) ? published : undefined,

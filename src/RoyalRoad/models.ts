@@ -171,11 +171,10 @@ export interface ListedStory {
 
 /** From the list of chapters that the site puts into the page of a story */
 export interface SiteChapter {
-  id: number;
   volumeId?: number | null;
   title: string;
   date?: string;
-  url?: string;
+  url: string;
   /** For chapters that only paying readers can open */
   subscriptionTiers?: unknown;
 }

@@ -41,7 +41,7 @@ type StoryItem = Omit<SearchResultItem, "metadata">;
 
 export class RoyalRoadExtension implements ExtensionImpl<typeof pbconfig> {
   constructor() {
-    setSite({ id: "RoyalRoadReader", name: "Royal Road", domain: DOMAIN });
+    setSite({ id: "RoyalRoad", name: "Royal Road", domain: DOMAIN });
   }
 
   async initialise(): Promise<void> {
@@ -111,7 +111,7 @@ export class RoyalRoadExtension implements ExtensionImpl<typeof pbconfig> {
     const filters = query.metadata ?? {};
 
     // A pasted link opens that story
-    const storyId = title.match(/royalroad\.com\/fiction\/(\d+)/i)?.[1];
+    const storyId = title.match(/royalroad\.com\/fiction\/(\d+(?:\/(?!chapter\/)[\w.-]+)?)/i)?.[1];
     if (storyId) {
       const { mangaInfo } = await this.getMangaDetails(storyId);
       return {
@@ -172,8 +172,7 @@ export class RoyalRoadExtension implements ExtensionImpl<typeof pbconfig> {
 
   async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
     const { chapterId } = chapter;
-    // The site finds the story and the full address by itself
-    const url = `${DOMAIN}/fiction/chapter/${chapterId}`;
+    const url = `${DOMAIN}/${chapterId}`;
 
     return {
       id: chapterId,
@@ -213,4 +212,6 @@ export class RoyalRoadExtension implements ExtensionImpl<typeof pbconfig> {
   }
 }
 
-export const RoyalRoadReader = new RoyalRoadExtension();
+// The name, and the IDs of stories and chapters, are the same as in Inkdex's extension. Entries that
+// it leaves in a library can then open with this one, so don't change them.
+export const RoyalRoad = new RoyalRoadExtension();
